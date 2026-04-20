@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>day03-lesson.md</title>
+<meta http-equiv="Content-type" content="text/html;charset=UTF-8">
+
+<style>
+/* Tomorrow Theme */
+/* http://jmblog.github.com/color-themes-for-google-code-highlightjs */
+/* Original theme - https://github.com/chriskempson/tomorrow-theme */
+
+/* Tomorrow Comment */
+.hljs-comment,
+.hljs-quote {
+	color: #8e908c;
+}
+
+/* Tomorrow Red */
+.hljs-variable,
+.hljs-template-variable,
+.hljs-tag,
+.hljs-name,
+.hljs-selector-id,
+.hljs-selector-class,
+.hljs-regexp,
+.hljs-deletion {
+	color: #c82829;
+}
+
+/* Tomorrow Orange */
+.hljs-number,
+.hljs-built_in,
+.hljs-builtin-name,
+.hljs-literal,
+.hljs-type,
+.hljs-params,
+.hljs-meta,
+.hljs-link {
+	color: #f5871f;
+}
+
+/* Tomorrow Yellow */
+.hljs-attribute {
+	color: #eab700;
+}
+
+/* Tomorrow Green */
+.hljs-string,
+.hljs-symbol,
+.hljs-bullet,
+.hljs-addition {
+	color: #718c00;
+}
+
+/* Tomorrow Blue */
+.hljs-title,
+.hljs-section {
+	color: #4271ae;
+}
+
+/* Tomorrow Purple */
+.hljs-keyword,
+.hljs-selector-tag {
+	color: #8959a8;
+}
+
+.hljs {
+	display: block;
+	overflow-x: auto;
+	color: #4d4d4c;
+	padding: 0.5em;
+}
+
+.hljs-emphasis {
+	font-style: italic;
+}
+
+.hljs-strong {
+	font-weight: bold;
+}
+</style>
+<link rel="stylesheet" href="file://C:\VSCODE\node-crash-course\dark-theme.css" type="text/css">
+<script src="https://unpkg.com/mermaid/dist/mermaid.min.js"></script>
+</head>
+<body>
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: document.body.classList.contains('vscode-dark') || document.body.classList.contains('vscode-high-contrast')
+          ? 'dark'
+          : 'default'
+    });
+  </script>
+<h1 id="day-3--parallel-async-with-promiseall">Day 3 — Parallel async with <code>Promise.all</code></h1>
+<p><strong>Goal:</strong> Run multiple async operations at the same time instead of one-by-one.
+This is the exact pattern used in every <code>agent.js</code> in week1-3.</p>
+<hr>
+<h2 id="connection-to-the-real-code">Connection to the real code</h2>
+<p>In <code>agent.js</code> (e.g. <code>01_03_mcp_translator</code>):</p>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> results = <span class="hljs-keyword">await</span> <span class="hljs-title class_">Promise</span>.<span class="hljs-title function_">all</span>(toolCalls.<span class="hljs-title function_">map</span>(<span class="hljs-function"><span class="hljs-params">call</span> =&gt;</span> <span class="hljs-title function_">runTool</span>(call)));
+</div></code></pre>
+<p>When the AI responds with three tool calls, this fires all three <em>simultaneously</em> and
+waits for all three to finish. Without <code>Promise.all</code> they'd run one after another — much slower.</p>
+<hr>
+<h2 id="key-concepts">Key concepts</h2>
+<table>
+<thead>
+<tr>
+<th>Concept</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Promise.all([p1, p2])</code></td>
+<td>Wait for ALL to succeed. Returns array of results. Fails fast if any rejects.</td>
+</tr>
+<tr>
+<td><code>Promise.allSettled([p1, p2])</code></td>
+<td>Wait for ALL, whether success or failure. Never throws. Returns status objects.</td>
+</tr>
+<tr>
+<td><code>.map(fn)</code> + <code>Promise.all</code></td>
+<td>The real pattern — <code>.map</code> builds the promise array, <code>Promise.all</code> awaits it.</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="example-1--sequential-vs-parallel-01-promise-all-basicsjs">Example 1 — Sequential vs parallel (<code>01-promise-all-basics.js</code>)</h2>
+<pre class="hljs"><code><div><span class="hljs-comment">// Sequential — each awaits before the next starts: ~900ms total</span>
+<span class="hljs-keyword">const</span> a = <span class="hljs-keyword">await</span> <span class="hljs-title function_">delay</span>(<span class="hljs-string">&quot;task-A&quot;</span>, <span class="hljs-number">300</span>);
+<span class="hljs-keyword">const</span> b = <span class="hljs-keyword">await</span> <span class="hljs-title function_">delay</span>(<span class="hljs-string">&quot;task-B&quot;</span>, <span class="hljs-number">300</span>);
+<span class="hljs-keyword">const</span> c = <span class="hljs-keyword">await</span> <span class="hljs-title function_">delay</span>(<span class="hljs-string">&quot;task-C&quot;</span>, <span class="hljs-number">300</span>);
+
+<span class="hljs-comment">// Parallel — all start at the same time: ~300ms total</span>
+<span class="hljs-keyword">const</span> [a, b, c] = <span class="hljs-keyword">await</span> <span class="hljs-title class_">Promise</span>.<span class="hljs-title function_">all</span>([
+  <span class="hljs-title function_">delay</span>(<span class="hljs-string">&quot;task-A&quot;</span>, <span class="hljs-number">300</span>),
+  <span class="hljs-title function_">delay</span>(<span class="hljs-string">&quot;task-B&quot;</span>, <span class="hljs-number">300</span>),
+  <span class="hljs-title function_">delay</span>(<span class="hljs-string">&quot;task-C&quot;</span>, <span class="hljs-number">300</span>),
+]);
+</div></code></pre>
+<p><strong>Array destructuring</strong> <code>const [a, b, c] = ...</code> unpacks the array into variables.
+The order matches the order you passed the promises in.</p>
+<hr>
+<h2 id="example-2--what-if-one-fails-02-promise-all-rejectionjs">Example 2 — What if one fails? (<code>02-promise-all-rejection.js</code>)</h2>
+<pre class="hljs"><code><div><span class="hljs-comment">// Promise.all — if ANY fails, the whole thing throws immediately</span>
+<span class="hljs-keyword">try</span> {
+  <span class="hljs-keyword">const</span> results = <span class="hljs-keyword">await</span> <span class="hljs-title class_">Promise</span>.<span class="hljs-title function_">all</span>([<span class="hljs-title function_">goodTask</span>(), <span class="hljs-title function_">failTask</span>(), <span class="hljs-title function_">goodTask</span>()]);
+} <span class="hljs-keyword">catch</span> (err) {
+  <span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(<span class="hljs-string">&quot;Caught:&quot;</span>, err.<span class="hljs-property">message</span>); <span class="hljs-comment">// you only get the error, not the successes</span>
+}
+
+<span class="hljs-comment">// Promise.allSettled — never throws, you get everything</span>
+<span class="hljs-keyword">const</span> results = <span class="hljs-keyword">await</span> <span class="hljs-title class_">Promise</span>.<span class="hljs-title function_">allSettled</span>([<span class="hljs-title function_">goodTask</span>(), <span class="hljs-title function_">failTask</span>(), <span class="hljs-title function_">goodTask</span>()]);
+<span class="hljs-keyword">for</span> (<span class="hljs-keyword">const</span> r <span class="hljs-keyword">of</span> results) {
+  <span class="hljs-keyword">if</span> (r.<span class="hljs-property">status</span> === <span class="hljs-string">&quot;fulfilled&quot;</span>) <span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(<span class="hljs-string">&quot;OK:&quot;</span>, r.<span class="hljs-property">value</span>);
+  <span class="hljs-keyword">else</span> <span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(<span class="hljs-string">&quot;FAIL:&quot;</span>, r.<span class="hljs-property">reason</span>.<span class="hljs-property">message</span>);
+}
+</div></code></pre>
+<p><strong>When to use which:</strong></p>
+<ul>
+<li>Use <code>Promise.all</code> when all results are required and one failure should stop everything.</li>
+<li>Use <code>Promise.allSettled</code> when you want to process whatever succeeded.</li>
+</ul>
+<hr>
+<h2 id="example-3--the-real-agent-pattern-03-map-plus-promise-alljs">Example 3 — The real agent pattern (<code>03-map-plus-promise-all.js</code>)</h2>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> toolCalls = [
+  { <span class="hljs-attr">call_id</span>: <span class="hljs-string">&quot;c1&quot;</span>, <span class="hljs-attr">name</span>: <span class="hljs-string">&quot;search&quot;</span>,     <span class="hljs-attr">arguments</span>: { <span class="hljs-attr">query</span>: <span class="hljs-string">&quot;weather&quot;</span> } },
+  { <span class="hljs-attr">call_id</span>: <span class="hljs-string">&quot;c2&quot;</span>, <span class="hljs-attr">name</span>: <span class="hljs-string">&quot;read_file&quot;</span>,  <span class="hljs-attr">arguments</span>: { <span class="hljs-attr">query</span>: <span class="hljs-string">&quot;notes.txt&quot;</span> } },
+  { <span class="hljs-attr">call_id</span>: <span class="hljs-string">&quot;c3&quot;</span>, <span class="hljs-attr">name</span>: <span class="hljs-string">&quot;calculator&quot;</span>, <span class="hljs-attr">arguments</span>: { <span class="hljs-attr">query</span>: <span class="hljs-string">&quot;42 * 7&quot;</span> } },
+];
+
+<span class="hljs-comment">// .map() starts each tool running (returns an array of Promises)</span>
+<span class="hljs-comment">// Promise.all waits for all of them</span>
+<span class="hljs-keyword">const</span> results = <span class="hljs-keyword">await</span> <span class="hljs-title class_">Promise</span>.<span class="hljs-title function_">all</span>(
+  toolCalls.<span class="hljs-title function_">map</span>(<span class="hljs-function">(<span class="hljs-params">call</span>) =&gt;</span> <span class="hljs-title function_">runTool</span>(call))
+);
+<span class="hljs-comment">// results = [{ call_id: &quot;c1&quot;, output: &quot;...&quot; }, { call_id: &quot;c2&quot;, ... }, ...]</span>
+</div></code></pre>
+<p>Key point: <code>.map()</code> does NOT await each call — it just <em>starts</em> each one and
+returns a Promise. Then <code>Promise.all</code> awaits all of them together.</p>
+<hr>
+<h2 id="syntax-notes">Syntax notes</h2>
+<h3 id="array-destructuring">Array destructuring</h3>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> arr = [<span class="hljs-number">10</span>, <span class="hljs-number">20</span>, <span class="hljs-number">30</span>];
+<span class="hljs-keyword">const</span> [x, y, z] = arr;  <span class="hljs-comment">// x=10, y=20, z=30</span>
+</div></code></pre>
+<p>Works with <code>Promise.all</code> because it returns an array.</p>
+<h3 id="constructing-a-promise-manually">Constructing a Promise manually</h3>
+<pre class="hljs"><code><div><span class="hljs-keyword">function</span> <span class="hljs-title function_">delay</span>(<span class="hljs-params">ms</span>) {
+  <span class="hljs-keyword">return</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">Promise</span>(<span class="hljs-function">(<span class="hljs-params">resolve</span>) =&gt;</span> {
+    <span class="hljs-built_in">setTimeout</span>(resolve, ms);
+  });
+}
+</div></code></pre>
+<p><code>resolve</code> and <code>reject</code> are functions you call to &quot;complete&quot; the promise.
+You'll see this pattern in utility helpers. You don't write it often.</p>
+<hr>
+<h2 id="exercises">Exercises</h2>
+<p>Open <code>day03/04-exercises.js</code> and complete each exercise.</p>
+<ol>
+<li>Fetch 3 URLs in parallel with <code>Promise.all</code> and log all results.</li>
+<li>Fetch a mix of good/bad URLs with <code>Promise.allSettled</code> and log each outcome.</li>
+<li>Use <code>.map()</code> + <code>Promise.all</code> to double an array of numbers asynchronously.</li>
+<li><em>(Stretch)</em> Run tools with <code>Promise.allSettled</code>, log success/failure for each.</li>
+</ol>
+<hr>
+<h2 id="solutions">Solutions</h2>
+<h3 id="exercise-1">Exercise 1</h3>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> results = <span class="hljs-keyword">await</span> <span class="hljs-title class_">Promise</span>.<span class="hljs-title function_">all</span>(urls.<span class="hljs-title function_">map</span>(<span class="hljs-function">(<span class="hljs-params">url</span>) =&gt;</span> <span class="hljs-title function_">fakeGet</span>(url)));
+<span class="hljs-keyword">for</span> (<span class="hljs-keyword">const</span> r <span class="hljs-keyword">of</span> results) <span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(r.<span class="hljs-property">data</span>);
+</div></code></pre>
+<h3 id="exercise-2">Exercise 2</h3>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> results = <span class="hljs-keyword">await</span> <span class="hljs-title class_">Promise</span>.<span class="hljs-title function_">allSettled</span>(mixedUrls.<span class="hljs-title function_">map</span>(<span class="hljs-function">(<span class="hljs-params">url</span>) =&gt;</span> <span class="hljs-title function_">fakeGet</span>(url)));
+<span class="hljs-keyword">for</span> (<span class="hljs-keyword">const</span> r <span class="hljs-keyword">of</span> results) {
+  <span class="hljs-keyword">if</span> (r.<span class="hljs-property">status</span> === <span class="hljs-string">&quot;fulfilled&quot;</span>) <span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(<span class="hljs-string">&quot;OK:&quot;</span>, r.<span class="hljs-property">value</span>.<span class="hljs-property">data</span>);
+  <span class="hljs-keyword">else</span> <span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(<span class="hljs-string">&quot;FAIL:&quot;</span>, r.<span class="hljs-property">reason</span>.<span class="hljs-property">message</span>);
+}
+</div></code></pre>
+<h3 id="exercise-3">Exercise 3</h3>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> doubled = <span class="hljs-keyword">await</span> <span class="hljs-title class_">Promise</span>.<span class="hljs-title function_">all</span>(numbers.<span class="hljs-title function_">map</span>(<span class="hljs-function">(<span class="hljs-params">n</span>) =&gt;</span> <span class="hljs-title function_">doubleAsync</span>(n)));
+<span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(doubled); <span class="hljs-comment">// [2, 4, 6, 8]</span>
+</div></code></pre>
+<h3 id="exercise-4">Exercise 4</h3>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> results = <span class="hljs-keyword">await</span> <span class="hljs-title class_">Promise</span>.<span class="hljs-title function_">allSettled</span>(tools.<span class="hljs-title function_">map</span>(<span class="hljs-function">(<span class="hljs-params">name</span>) =&gt;</span> <span class="hljs-title function_">runTool</span>(name)));
+<span class="hljs-keyword">for</span> (<span class="hljs-keyword">let</span> i = <span class="hljs-number">0</span>; i &lt; results.<span class="hljs-property">length</span>; i++) {
+  <span class="hljs-keyword">const</span> r = results[i];
+  <span class="hljs-keyword">if</span> (r.<span class="hljs-property">status</span> === <span class="hljs-string">&quot;fulfilled&quot;</span>) {
+    <span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(<span class="hljs-string">`Tool <span class="hljs-subst">${tools[i]}</span> succeeded:`</span>, r.<span class="hljs-property">value</span>);
+  } <span class="hljs-keyword">else</span> {
+    <span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(<span class="hljs-string">`Tool <span class="hljs-subst">${tools[i]}</span> failed:`</span>, r.<span class="hljs-property">reason</span>.<span class="hljs-property">message</span>);
+  }
+}
+</div></code></pre>
+<hr>
+<h2 id="recap">Recap</h2>
+<ul>
+<li><code>await</code> one-by-one is <strong>sequential</strong> — total time = sum of all waits.</li>
+<li><code>Promise.all</code> is <strong>parallel</strong> — total time = the <em>slowest</em> single wait.</li>
+<li><code>Promise.all</code> fails fast on the first rejection.</li>
+<li><code>Promise.allSettled</code> never throws — use it when partial results are useful.</li>
+<li>The real pattern: <code>.map(fn)</code> to build the promise array, <code>Promise.all(...)</code> to run it.</li>
+</ul>
+<hr>
+<h2 id="qa">Q&amp;A</h2>
+<p><em>(Questions from this session will be added here.)</em></p>
+
+</body>
+</html>

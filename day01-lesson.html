@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>day01-lesson.md</title>
+<meta http-equiv="Content-type" content="text/html;charset=UTF-8">
+
+<style>
+/* Tomorrow Theme */
+/* http://jmblog.github.com/color-themes-for-google-code-highlightjs */
+/* Original theme - https://github.com/chriskempson/tomorrow-theme */
+
+/* Tomorrow Comment */
+.hljs-comment,
+.hljs-quote {
+	color: #8e908c;
+}
+
+/* Tomorrow Red */
+.hljs-variable,
+.hljs-template-variable,
+.hljs-tag,
+.hljs-name,
+.hljs-selector-id,
+.hljs-selector-class,
+.hljs-regexp,
+.hljs-deletion {
+	color: #c82829;
+}
+
+/* Tomorrow Orange */
+.hljs-number,
+.hljs-built_in,
+.hljs-builtin-name,
+.hljs-literal,
+.hljs-type,
+.hljs-params,
+.hljs-meta,
+.hljs-link {
+	color: #f5871f;
+}
+
+/* Tomorrow Yellow */
+.hljs-attribute {
+	color: #eab700;
+}
+
+/* Tomorrow Green */
+.hljs-string,
+.hljs-symbol,
+.hljs-bullet,
+.hljs-addition {
+	color: #718c00;
+}
+
+/* Tomorrow Blue */
+.hljs-title,
+.hljs-section {
+	color: #4271ae;
+}
+
+/* Tomorrow Purple */
+.hljs-keyword,
+.hljs-selector-tag {
+	color: #8959a8;
+}
+
+.hljs {
+	display: block;
+	overflow-x: auto;
+	color: #4d4d4c;
+	padding: 0.5em;
+}
+
+.hljs-emphasis {
+	font-style: italic;
+}
+
+.hljs-strong {
+	font-weight: bold;
+}
+</style>
+<link rel="stylesheet" href="file://C:\VSCODE\node-crash-course\dark-theme.css" type="text/css">
+<script src="https://unpkg.com/mermaid/dist/mermaid.min.js"></script>
+</head>
+<body>
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: document.body.classList.contains('vscode-dark') || document.body.classList.contains('vscode-high-contrast')
+          ? 'dark'
+          : 'default'
+    });
+  </script>
+<h1 id="day-1--javascript-patterns-youll-see-everywhere">Day 1 — JavaScript Patterns You'll See Everywhere</h1>
+<p><strong>Goal:</strong> Learn the small syntax features that appear in nearly every file in week1-3.
+These aren't big concepts — they're just shorthand. Once you recognise them, the real code
+becomes much easier to scan.</p>
+<p><strong>Connects to:</strong> <code>config.js</code>, <code>agent.js</code>, <code>ai.js</code>, and almost every other file in week1-3
+use these patterns constantly — especially <code>?.</code>, <code>??</code>, and spread in function arguments.</p>
+<hr>
+<h2 id="concepts">Concepts</h2>
+<h3 id="1-optional-chaining-">1. Optional chaining <code>?.</code></h3>
+<p>Safely read a nested property that might not exist. Instead of crashing with a TypeError,
+it returns <code>undefined</code>.</p>
+<pre class="hljs"><code><div><span class="hljs-comment">// Without ?.  — crashes if profile is undefined</span>
+user.<span class="hljs-property">profile</span>.<span class="hljs-property">bio</span>
+
+<span class="hljs-comment">// With ?.  — returns undefined safely</span>
+user.<span class="hljs-property">profile</span>?.<span class="hljs-property">bio</span>
+</div></code></pre>
+<p>File: <code>day01/01-optional-chaining.js</code></p>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> user = { <span class="hljs-attr">address</span>: { <span class="hljs-attr">city</span>: <span class="hljs-string">&quot;Warsaw&quot;</span> } };
+
+<span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(user.<span class="hljs-property">address</span>?.<span class="hljs-property">city</span>);    <span class="hljs-comment">// &quot;Warsaw&quot;</span>
+<span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(user.<span class="hljs-property">profile</span>?.<span class="hljs-property">bio</span>);     <span class="hljs-comment">// undefined  (no crash)</span>
+<span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(user.<span class="hljs-property">address</span>?.<span class="hljs-property">zip</span>);     <span class="hljs-comment">// undefined</span>
+
+<span class="hljs-comment">// Method calls</span>
+<span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(obj.<span class="hljs-property">farewell</span>?.());      <span class="hljs-comment">// undefined  (method missing — no crash)</span>
+
+<span class="hljs-comment">// Arrays</span>
+<span class="hljs-keyword">const</span> arr = <span class="hljs-literal">null</span>;
+<span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(arr?.[<span class="hljs-number">0</span>]);              <span class="hljs-comment">// undefined</span>
+</div></code></pre>
+<p><strong>When you'll see it in week1-3:</strong></p>
+<pre class="hljs"><code><div><span class="hljs-comment">// agent.js — checking if the response has tool calls</span>
+<span class="hljs-keyword">const</span> toolCalls = response.<span class="hljs-property">output</span>?.<span class="hljs-title function_">filter</span>(<span class="hljs-function"><span class="hljs-params">item</span> =&gt;</span> item.<span class="hljs-property">type</span> === <span class="hljs-string">&quot;function_call&quot;</span>);
+</div></code></pre>
+<hr>
+<h3 id="2-nullish-coalescing-">2. Nullish coalescing <code>??</code></h3>
+<p>Provide a fallback value, but <strong>only</strong> when the left side is <code>null</code> or <code>undefined</code>.
+Unlike <code>||</code>, it does <strong>not</strong> treat <code>0</code>, <code>&quot;&quot;</code>, or <code>false</code> as &quot;missing&quot;.</p>
+<p>File: <code>day01/02-nullish-coalescing.js</code></p>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> score = <span class="hljs-number">0</span>;
+
+score ?? <span class="hljs-number">100</span>    <span class="hljs-comment">// 0   — 0 is a valid value, no fallback</span>
+score || <span class="hljs-number">100</span>    <span class="hljs-comment">// 100 — || treats 0 as falsy, fires fallback (often a bug!)</span>
+</div></code></pre>
+<p><strong>Rule of thumb:</strong> Use <code>??</code> when the value might legitimately be <code>0</code>, <code>&quot;&quot;</code>, or <code>false</code>.
+Use <code>||</code> only when you really want to treat those as &quot;empty&quot;.</p>
+<p><strong>When you'll see it in week1-3:</strong></p>
+<pre class="hljs"><code><div><span class="hljs-comment">// ai.js</span>
+<span class="hljs-keyword">const</span> maxTokens = options.<span class="hljs-property">maxTokens</span> ?? <span class="hljs-number">4096</span>;
+</div></code></pre>
+<hr>
+<h3 id="3-spread-operator-">3. Spread operator <code>...</code></h3>
+<p>Unpacks the contents of an object or array into another.</p>
+<p>File: <code>day01/03-spread-objects.js</code></p>
+<p><strong>Objects — merge and override:</strong></p>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> defaults = { <span class="hljs-attr">color</span>: <span class="hljs-string">&quot;blue&quot;</span>, <span class="hljs-attr">size</span>: <span class="hljs-number">10</span> };
+<span class="hljs-keyword">const</span> overrides = { <span class="hljs-attr">color</span>: <span class="hljs-string">&quot;red&quot;</span> };
+
+<span class="hljs-keyword">const</span> result = { ...defaults, ...overrides };
+<span class="hljs-comment">// { color: &quot;red&quot;, size: 10 }</span>
+<span class="hljs-comment">// Later keys win. Originals are not changed.</span>
+</div></code></pre>
+<p><strong>Arrays — combine:</strong></p>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> a = [<span class="hljs-number">1</span>, <span class="hljs-number">2</span>, <span class="hljs-number">3</span>];
+<span class="hljs-keyword">const</span> b = [<span class="hljs-number">4</span>, <span class="hljs-number">5</span>, <span class="hljs-number">6</span>];
+<span class="hljs-keyword">const</span> combined = [...a, ...b];  <span class="hljs-comment">// [1, 2, 3, 4, 5, 6]</span>
+</div></code></pre>
+<p><strong>When you'll see it in week1-3:</strong></p>
+<pre class="hljs"><code><div><span class="hljs-comment">// Building a request body — merge base options with caller&#x27;s options</span>
+<span class="hljs-keyword">const</span> body = { <span class="hljs-attr">model</span>: <span class="hljs-string">&quot;gpt-4o&quot;</span>, ...userOptions };
+
+<span class="hljs-comment">// Adding a tool result to the conversation history</span>
+messages = [...messages, { <span class="hljs-attr">role</span>: <span class="hljs-string">&quot;tool&quot;</span>, <span class="hljs-attr">content</span>: result }];
+</div></code></pre>
+<hr>
+<h3 id="4-rest-parameters-rest">4. Rest parameters <code>...rest</code></h3>
+<p>Collects the remaining function arguments into a <strong>real array</strong>.
+Must be the <strong>last</strong> parameter.</p>
+<p>File: <code>day01/04-rest-parameters.js</code></p>
+<pre class="hljs"><code><div><span class="hljs-keyword">function</span> <span class="hljs-title function_">sum</span>(<span class="hljs-params">...numbers</span>) {
+  <span class="hljs-comment">// numbers is an array: [1, 2, 3]</span>
+  <span class="hljs-keyword">return</span> numbers.<span class="hljs-title function_">reduce</span>(<span class="hljs-function">(<span class="hljs-params">total, n</span>) =&gt;</span> total + n, <span class="hljs-number">0</span>);
+}
+
+<span class="hljs-title function_">sum</span>(<span class="hljs-number">1</span>, <span class="hljs-number">2</span>, <span class="hljs-number">3</span>);   <span class="hljs-comment">// 6</span>
+</div></code></pre>
+<p><strong>Also works in destructuring:</strong></p>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> [first, ...rest] = [<span class="hljs-number">10</span>, <span class="hljs-number">20</span>, <span class="hljs-number">30</span>, <span class="hljs-number">40</span>];
+<span class="hljs-comment">// first = 10,  rest = [20, 30, 40]</span>
+
+<span class="hljs-keyword">const</span> { name, ...other } = { <span class="hljs-attr">name</span>: <span class="hljs-string">&quot;Alice&quot;</span>, <span class="hljs-attr">age</span>: <span class="hljs-number">30</span>, <span class="hljs-attr">city</span>: <span class="hljs-string">&quot;Warsaw&quot;</span> };
+<span class="hljs-comment">// name = &quot;Alice&quot;,  other = { age: 30, city: &quot;Warsaw&quot; }</span>
+</div></code></pre>
+<p><strong>When you'll see it in week1-3:</strong></p>
+<pre class="hljs"><code><div><span class="hljs-comment">// Passing through unknown options</span>
+<span class="hljs-keyword">function</span> <span class="hljs-title function_">createAgent</span>(<span class="hljs-params">name, ...toolNames</span>) { ... }
+</div></code></pre>
+<hr>
+<h2 id="syntax-notes">Syntax notes</h2>
+<table>
+<thead>
+<tr>
+<th>Syntax</th>
+<th>What it does</th>
+<th>Returns when missing</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>a?.b</code></td>
+<td>read <code>b</code> if <code>a</code> exists</td>
+<td><code>undefined</code></td>
+</tr>
+<tr>
+<td><code>a?.()</code></td>
+<td>call <code>a</code> if it's a function</td>
+<td><code>undefined</code></td>
+</tr>
+<tr>
+<td><code>a ?? b</code></td>
+<td>use <code>b</code> only if <code>a</code> is <code>null</code>/<code>undefined</code></td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>a || b</code></td>
+<td>use <code>b</code> if <code>a</code> is falsy (0, &quot;&quot;, false, null, undefined)</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>{ ...obj }</code></td>
+<td>copy all properties of <code>obj</code> into a new object</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>...rest</code> (param)</td>
+<td>collect remaining args into an array</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="exercises">Exercises</h2>
+<p><strong>Exercise 1</strong></p>
+<p>Given this object:</p>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> config = {
+  <span class="hljs-attr">server</span>: {
+    <span class="hljs-attr">port</span>: <span class="hljs-number">3000</span>,
+  },
+};
+</div></code></pre>
+<p>Write one line that reads <code>config.server.port</code>. Then write one line that safely reads
+<code>config.database.host</code> without crashing.</p>
+<hr>
+<p><strong>Exercise 2</strong></p>
+<p>You have:</p>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> userInput = { <span class="hljs-attr">theme</span>: <span class="hljs-string">&quot;dark&quot;</span>, <span class="hljs-attr">fontSize</span>: <span class="hljs-number">0</span> };
+<span class="hljs-keyword">const</span> defaults  = { <span class="hljs-attr">theme</span>: <span class="hljs-string">&quot;light&quot;</span>, <span class="hljs-attr">fontSize</span>: <span class="hljs-number">14</span>, <span class="hljs-attr">language</span>: <span class="hljs-string">&quot;en&quot;</span> };
+</div></code></pre>
+<p>Write code that produces a final config where:</p>
+<ul>
+<li><code>userInput</code> overrides <code>defaults</code></li>
+<li><code>fontSize</code> stays <code>0</code> (the user set it intentionally — don't fall back to 14)</li>
+</ul>
+<p>Use spread for the merge and <code>??</code> to verify <code>fontSize</code> is preserved correctly.</p>
+<hr>
+<p><strong>Exercise 3</strong></p>
+<p>Write a function <code>buildMessage(role, ...lines)</code> that:</p>
+<ul>
+<li>Takes a <code>role</code> string (e.g. <code>&quot;user&quot;</code>)</li>
+<li>Takes any number of additional string arguments</li>
+<li>Returns an object <code>{ role, content }</code> where <code>content</code> is all the extra strings joined
+with a newline <code>&quot;\n&quot;</code></li>
+</ul>
+<p>Example:</p>
+<pre class="hljs"><code><div><span class="hljs-title function_">buildMessage</span>(<span class="hljs-string">&quot;user&quot;</span>, <span class="hljs-string">&quot;Hello&quot;</span>, <span class="hljs-string">&quot;How are you?&quot;</span>)
+<span class="hljs-comment">// { role: &quot;user&quot;, content: &quot;Hello\nHow are you?&quot; }</span>
+</div></code></pre>
+<hr>
+<p><strong>Exercise 4</strong></p>
+<p>Given:</p>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> response = <span class="hljs-literal">null</span>;
+</div></code></pre>
+<p>Write one expression using <code>?.</code> and <code>??</code> together that reads <code>response.choices[0].text</code>
+and falls back to <code>&quot;(no response)&quot;</code> if anything is missing.</p>
+<hr>
+<h2 id="solutions">Solutions</h2>
+<p><strong>Exercise 1</strong></p>
+<pre class="hljs"><code><div><span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(config.<span class="hljs-property">server</span>.<span class="hljs-property">port</span>);         <span class="hljs-comment">// 3000</span>
+<span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(config.<span class="hljs-property">database</span>?.<span class="hljs-property">host</span>);      <span class="hljs-comment">// undefined  (no crash)</span>
+</div></code></pre>
+<p><strong>Exercise 2</strong></p>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> defaults  = { <span class="hljs-attr">theme</span>: <span class="hljs-string">&quot;light&quot;</span>, <span class="hljs-attr">fontSize</span>: <span class="hljs-number">14</span>, <span class="hljs-attr">language</span>: <span class="hljs-string">&quot;en&quot;</span> };
+<span class="hljs-keyword">const</span> userInput = { <span class="hljs-attr">theme</span>: <span class="hljs-string">&quot;dark&quot;</span>, <span class="hljs-attr">fontSize</span>: <span class="hljs-number">0</span> };
+
+<span class="hljs-keyword">const</span> final = { ...defaults, ...userInput };
+<span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(final);
+<span class="hljs-comment">// { theme: &quot;dark&quot;, fontSize: 0, language: &quot;en&quot; }</span>
+
+<span class="hljs-comment">// Verify fontSize with ??</span>
+<span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(final.<span class="hljs-property">fontSize</span> ?? <span class="hljs-number">14</span>);  <span class="hljs-comment">// 0 — correct, ?? does not replace 0</span>
+</div></code></pre>
+<p><strong>Exercise 3</strong></p>
+<pre class="hljs"><code><div><span class="hljs-keyword">function</span> <span class="hljs-title function_">buildMessage</span>(<span class="hljs-params">role, ...lines</span>) {
+  <span class="hljs-keyword">return</span> { role, <span class="hljs-attr">content</span>: lines.<span class="hljs-title function_">join</span>(<span class="hljs-string">&quot;\n&quot;</span>) };
+}
+
+<span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(<span class="hljs-title function_">buildMessage</span>(<span class="hljs-string">&quot;user&quot;</span>, <span class="hljs-string">&quot;Hello&quot;</span>, <span class="hljs-string">&quot;How are you?&quot;</span>));
+<span class="hljs-comment">// { role: &quot;user&quot;, content: &quot;Hello\nHow are you?&quot; }</span>
+</div></code></pre>
+<p><strong>Exercise 4</strong></p>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> response = <span class="hljs-literal">null</span>;
+<span class="hljs-keyword">const</span> text = response?.<span class="hljs-property">choices</span>?.[<span class="hljs-number">0</span>]?.<span class="hljs-property">text</span> ?? <span class="hljs-string">&quot;(no response)&quot;</span>;
+<span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(text);  <span class="hljs-comment">// &quot;(no response)&quot;</span>
+</div></code></pre>
+<hr>
+<h2 id="recap">Recap</h2>
+<ul>
+<li><code>?.</code> — stop and return <code>undefined</code> instead of crashing on a missing property</li>
+<li><code>??</code> — fallback only for <code>null</code>/<code>undefined</code>; use it instead of <code>||</code> when <code>0</code> or <code>&quot;&quot;</code> are valid</li>
+<li><code>...spread</code> — unpack an object or array into another; later keys win in objects</li>
+<li><code>...rest</code> — in a function signature, collects remaining args into an array</li>
+</ul>
+<p>These four patterns are tiny but they appear on almost every page of the week1-3 code.
+Recognising them quickly will save you a lot of confusion.</p>
+<hr>
+<h2 id="qa">Q&amp;A</h2>
+<p><em>(Questions from this lesson will be added here)</em></p>
+
+</body>
+</html>

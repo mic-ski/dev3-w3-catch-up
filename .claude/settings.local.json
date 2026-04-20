@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(node day02/01-map.js)",
+      "Bash(node day02/02-filter-find-some.js)",
+      "Bash(node day02/03-chaining.js)",
+      "Bash(node day02/04-object-entries.js)",
+      "Bash(node day03/01-promise-all-basics.js)",
+      "Bash(node day03/02-promise-all-rejection.js)",
+      "Bash(node day03/03-map-plus-promise-all.js)"
+    ]
+  }
+}

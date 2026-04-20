@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>day02-lesson.md</title>
+<meta http-equiv="Content-type" content="text/html;charset=UTF-8">
+
+<style>
+/* Tomorrow Theme */
+/* http://jmblog.github.com/color-themes-for-google-code-highlightjs */
+/* Original theme - https://github.com/chriskempson/tomorrow-theme */
+
+/* Tomorrow Comment */
+.hljs-comment,
+.hljs-quote {
+	color: #8e908c;
+}
+
+/* Tomorrow Red */
+.hljs-variable,
+.hljs-template-variable,
+.hljs-tag,
+.hljs-name,
+.hljs-selector-id,
+.hljs-selector-class,
+.hljs-regexp,
+.hljs-deletion {
+	color: #c82829;
+}
+
+/* Tomorrow Orange */
+.hljs-number,
+.hljs-built_in,
+.hljs-builtin-name,
+.hljs-literal,
+.hljs-type,
+.hljs-params,
+.hljs-meta,
+.hljs-link {
+	color: #f5871f;
+}
+
+/* Tomorrow Yellow */
+.hljs-attribute {
+	color: #eab700;
+}
+
+/* Tomorrow Green */
+.hljs-string,
+.hljs-symbol,
+.hljs-bullet,
+.hljs-addition {
+	color: #718c00;
+}
+
+/* Tomorrow Blue */
+.hljs-title,
+.hljs-section {
+	color: #4271ae;
+}
+
+/* Tomorrow Purple */
+.hljs-keyword,
+.hljs-selector-tag {
+	color: #8959a8;
+}
+
+.hljs {
+	display: block;
+	overflow-x: auto;
+	color: #4d4d4c;
+	padding: 0.5em;
+}
+
+.hljs-emphasis {
+	font-style: italic;
+}
+
+.hljs-strong {
+	font-weight: bold;
+}
+</style>
+<link rel="stylesheet" href="file://C:\VSCODE\node-crash-course\dark-theme.css" type="text/css">
+<script src="https://unpkg.com/mermaid/dist/mermaid.min.js"></script>
+</head>
+<body>
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: document.body.classList.contains('vscode-dark') || document.body.classList.contains('vscode-high-contrast')
+          ? 'dark'
+          : 'default'
+    });
+  </script>
+<h1 id="day-2--array-methods-in-depth">Day 2 — Array methods in depth</h1>
+<h2 id="day-goal">Day goal</h2>
+<p>Learn the array methods that appear in almost every file in <code>week1-3</code>.
+After today you can read agent loops, tool converters, and config processors
+without hitting an unfamiliar method name.</p>
+<h2 id="how-it-connects-to-the-real-code">How it connects to the real code</h2>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Where it appears in <code>week1-3</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>.map()</code></td>
+<td><code>client.js</code> — converts MCP tools to OpenAI format</td>
+</tr>
+<tr>
+<td><code>.find()</code></td>
+<td><code>client.js</code> — picks the text block out of a tool result</td>
+</tr>
+<tr>
+<td><code>.map()</code> + <code>Promise.all</code></td>
+<td><code>agent.js</code> — runs all tool calls in parallel</td>
+</tr>
+<tr>
+<td><code>Object.entries()</code></td>
+<td><code>config.js</code> — loops over every MCP server in the config</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="key-concepts">Key concepts</h2>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>What it does</th>
+<th>Returns</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>.map(fn)</code></td>
+<td>transform each element</td>
+<td>new array, same length</td>
+</tr>
+<tr>
+<td><code>.filter(fn)</code></td>
+<td>keep elements where <code>fn</code> is true</td>
+<td>new array, shorter or empty</td>
+</tr>
+<tr>
+<td><code>.find(fn)</code></td>
+<td>first element where <code>fn</code> is true</td>
+<td>one element, or <code>undefined</code></td>
+</tr>
+<tr>
+<td><code>.some(fn)</code></td>
+<td>is there at least one match?</td>
+<td><code>true</code> or <code>false</code></td>
+</tr>
+<tr>
+<td><code>Object.entries(obj)</code></td>
+<td>pairs of <code>[key, value]</code></td>
+<td>array of arrays</td>
+</tr>
+<tr>
+<td><code>Object.keys(obj)</code></td>
+<td>just the keys</td>
+<td>array of strings</td>
+</tr>
+<tr>
+<td><code>Object.values(obj)</code></td>
+<td>just the values</td>
+<td>array of anything</td>
+</tr>
+<tr>
+<td><code>Object.fromEntries(pairs)</code></td>
+<td>rebuild an object from pairs</td>
+<td>plain object</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="code-examples">Code examples</h2>
+<h3 id="map--transform-every-element-day0201-mapjs"><code>.map()</code> — transform every element (<code>day02/01-map.js</code>)</h3>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> numbers = [<span class="hljs-number">1</span>, <span class="hljs-number">2</span>, <span class="hljs-number">3</span>, <span class="hljs-number">4</span>];
+<span class="hljs-keyword">const</span> doubled = numbers.<span class="hljs-title function_">map</span>(<span class="hljs-function">(<span class="hljs-params">n</span>) =&gt;</span> n * <span class="hljs-number">2</span>);
+<span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(doubled);   <span class="hljs-comment">// [2, 4, 6, 8]</span>
+</div></code></pre>
+<p>The callback receives each element in turn.
+The original array is never changed. <code>.map()</code> always returns a new array.</p>
+<p><strong>Real use — reshaping tool objects:</strong></p>
+<pre class="hljs"><code><div><span class="hljs-comment">// From: client.js in 01_03_mcp_translator/src/mcp/</span>
+<span class="hljs-keyword">const</span> openAITools = mcpTools.<span class="hljs-title function_">map</span>(<span class="hljs-function">(<span class="hljs-params">tool</span>) =&gt;</span> ({
+  <span class="hljs-attr">type</span>: <span class="hljs-string">&quot;function&quot;</span>,
+  <span class="hljs-attr">name</span>: tool.<span class="hljs-property">name</span>,
+  <span class="hljs-attr">description</span>: tool.<span class="hljs-property">description</span>,
+  <span class="hljs-attr">parameters</span>: tool.<span class="hljs-property">inputSchema</span>,
+}));
+</div></code></pre>
+<p>Takes each MCP tool (one format) and returns it in the shape OpenAI expects.</p>
+<hr>
+<h3 id="filter-find-some-day0202-filter-find-somejs"><code>.filter()</code>, <code>.find()</code>, <code>.some()</code> (<code>day02/02-filter-find-some.js</code>)</h3>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> messages = [
+  { <span class="hljs-attr">role</span>: <span class="hljs-string">&quot;user&quot;</span>,      <span class="hljs-attr">content</span>: <span class="hljs-string">&quot;Hello&quot;</span>    },
+  { <span class="hljs-attr">role</span>: <span class="hljs-string">&quot;assistant&quot;</span>, <span class="hljs-attr">content</span>: <span class="hljs-string">&quot;Hi there&quot;</span> },
+  { <span class="hljs-attr">role</span>: <span class="hljs-string">&quot;tool&quot;</span>,      <span class="hljs-attr">content</span>: <span class="hljs-string">&quot;data&quot;</span>     },
+];
+
+<span class="hljs-comment">// .filter — keep all user messages</span>
+<span class="hljs-keyword">const</span> userOnly = messages.<span class="hljs-title function_">filter</span>(<span class="hljs-function">(<span class="hljs-params">msg</span>) =&gt;</span> msg.<span class="hljs-property">role</span> === <span class="hljs-string">&quot;user&quot;</span>);
+<span class="hljs-comment">// [{ role: &quot;user&quot;, content: &quot;Hello&quot; }]</span>
+
+<span class="hljs-comment">// .find — get the FIRST user message</span>
+<span class="hljs-keyword">const</span> first = messages.<span class="hljs-title function_">find</span>(<span class="hljs-function">(<span class="hljs-params">msg</span>) =&gt;</span> msg.<span class="hljs-property">role</span> === <span class="hljs-string">&quot;user&quot;</span>);
+<span class="hljs-comment">// { role: &quot;user&quot;, content: &quot;Hello&quot; }</span>
+
+<span class="hljs-comment">// .some — does any message come from a tool?</span>
+<span class="hljs-keyword">const</span> hasTool = messages.<span class="hljs-title function_">some</span>(<span class="hljs-function">(<span class="hljs-params">msg</span>) =&gt;</span> msg.<span class="hljs-property">role</span> === <span class="hljs-string">&quot;tool&quot;</span>);
+<span class="hljs-comment">// true</span>
+</div></code></pre>
+<p><strong>Real use — extracting text from a tool result:</strong></p>
+<pre class="hljs"><code><div><span class="hljs-comment">// From: client.js in 01_03_mcp_translator/src/mcp/</span>
+<span class="hljs-keyword">const</span> textContent = result.<span class="hljs-property">content</span>.<span class="hljs-title function_">find</span>(<span class="hljs-function">(<span class="hljs-params">c</span>) =&gt;</span> c.<span class="hljs-property">type</span> === <span class="hljs-string">&quot;text&quot;</span>);
+</div></code></pre>
+<p>A tool result can contain multiple content blocks (text, images, etc.).
+<code>.find()</code> grabs the first text block. The <code>?.</code> after it guards against <code>undefined</code>.</p>
+<hr>
+<h3 id="chaining-methods-day0203-chainingjs">Chaining methods (<code>day02/03-chaining.js</code>)</h3>
+<p>Because <code>.filter()</code> and <code>.map()</code> both return arrays, you can call the next method
+directly on the result — no intermediate variable needed.</p>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> toolCalls = [
+  { <span class="hljs-attr">name</span>: <span class="hljs-string">&quot;read_file&quot;</span>,  <span class="hljs-attr">status</span>: <span class="hljs-string">&quot;done&quot;</span>,    <span class="hljs-attr">result</span>: <span class="hljs-string">&quot;file contents&quot;</span>  },
+  { <span class="hljs-attr">name</span>: <span class="hljs-string">&quot;write_file&quot;</span>, <span class="hljs-attr">status</span>: <span class="hljs-string">&quot;pending&quot;</span>, <span class="hljs-attr">result</span>: <span class="hljs-literal">null</span>             },
+  { <span class="hljs-attr">name</span>: <span class="hljs-string">&quot;search&quot;</span>,     <span class="hljs-attr">status</span>: <span class="hljs-string">&quot;done&quot;</span>,    <span class="hljs-attr">result</span>: <span class="hljs-string">&quot;search results&quot;</span> },
+];
+
+<span class="hljs-keyword">const</span> successfulResults = toolCalls
+  .<span class="hljs-title function_">filter</span>(<span class="hljs-function">(<span class="hljs-params">call</span>) =&gt;</span> call.<span class="hljs-property">status</span> === <span class="hljs-string">&quot;done&quot;</span>)   <span class="hljs-comment">// keep done calls</span>
+  .<span class="hljs-title function_">map</span>(<span class="hljs-function">(<span class="hljs-params">call</span>) =&gt;</span> call.<span class="hljs-property">result</span>);                <span class="hljs-comment">// pull out the result</span>
+
+<span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(successfulResults);   <span class="hljs-comment">// [&quot;file contents&quot;, &quot;search results&quot;]</span>
+</div></code></pre>
+<p>Read it top to bottom: &quot;from toolCalls, keep the done ones, then get their results.&quot;</p>
+<hr>
+<h3 id="objectentries-objectkeys-objectvalues-objectfromentries-day0204-object-entriesjs"><code>Object.entries()</code>, <code>Object.keys()</code>, <code>Object.values()</code>, <code>Object.fromEntries()</code> (<code>day02/04-object-entries.js</code>)</h3>
+<p>Plain objects (<code>{ }</code>) don't have <code>.map()</code> or <code>.filter()</code>. These static methods
+bridge the gap — turn the object into an array first, then use array methods.</p>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> scores = { <span class="hljs-attr">alice</span>: <span class="hljs-number">90</span>, <span class="hljs-attr">bob</span>: <span class="hljs-number">75</span>, <span class="hljs-attr">carol</span>: <span class="hljs-number">88</span> };
+
+<span class="hljs-title class_">Object</span>.<span class="hljs-title function_">keys</span>(scores)    <span class="hljs-comment">// [&quot;alice&quot;, &quot;bob&quot;, &quot;carol&quot;]</span>
+<span class="hljs-title class_">Object</span>.<span class="hljs-title function_">values</span>(scores)  <span class="hljs-comment">// [90, 75, 88]</span>
+<span class="hljs-title class_">Object</span>.<span class="hljs-title function_">entries</span>(scores) <span class="hljs-comment">// [[&quot;alice&quot;, 90], [&quot;bob&quot;, 75], [&quot;carol&quot;, 88]]</span>
+</div></code></pre>
+<p><strong>Real use — looping over MCP server config:</strong></p>
+<pre class="hljs"><code><div><span class="hljs-comment">// From: config.js in week1-3</span>
+<span class="hljs-keyword">for</span> (<span class="hljs-keyword">const</span> [serverName, serverConfig] <span class="hljs-keyword">of</span> <span class="hljs-title class_">Object</span>.<span class="hljs-title function_">entries</span>(config.<span class="hljs-property">mcpServers</span>)) {
+  <span class="hljs-comment">// serverName is the key  e.g. &quot;filesystem&quot;</span>
+  <span class="hljs-comment">// serverConfig is the value  e.g. { command: &quot;npx&quot;, args: [...] }</span>
+}
+</div></code></pre>
+<p><strong><code>Object.fromEntries</code> — rebuild after transforming:</strong></p>
+<pre class="hljs"><code><div><span class="hljs-comment">// Double every score</span>
+<span class="hljs-keyword">const</span> doubled = <span class="hljs-title class_">Object</span>.<span class="hljs-title function_">fromEntries</span>(
+  <span class="hljs-title class_">Object</span>.<span class="hljs-title function_">entries</span>(scores).<span class="hljs-title function_">map</span>(<span class="hljs-function">(<span class="hljs-params">[name, score]</span>) =&gt;</span> [name, score * <span class="hljs-number">2</span>])
+);
+<span class="hljs-comment">// { alice: 180, bob: 150, carol: 176 }</span>
+</div></code></pre>
+<hr>
+<h2 id="syntax-notes">Syntax notes</h2>
+<h3 id="arrow-function-shorthand-inside-array-methods">Arrow function shorthand inside array methods</h3>
+<pre class="hljs"><code><div><span class="hljs-comment">// These two are identical</span>
+array.<span class="hljs-title function_">map</span>(<span class="hljs-keyword">function</span>(<span class="hljs-params">x</span>) { <span class="hljs-keyword">return</span> x * <span class="hljs-number">2</span>; });
+array.<span class="hljs-title function_">map</span>(<span class="hljs-function">(<span class="hljs-params">x</span>) =&gt;</span> x * <span class="hljs-number">2</span>);
+
+<span class="hljs-comment">// If the body is a single expression, no { } or return needed</span>
+array.<span class="hljs-title function_">map</span>(<span class="hljs-function">(<span class="hljs-params">x</span>) =&gt;</span> x * <span class="hljs-number">2</span>);        <span class="hljs-comment">// returns x * 2</span>
+array.<span class="hljs-title function_">map</span>(<span class="hljs-function">(<span class="hljs-params">x</span>) =&gt;</span> ({ <span class="hljs-attr">id</span>: x }));  <span class="hljs-comment">// returns an object — needs ( ) around { }</span>
+</div></code></pre>
+<p>The <code>( )</code> around <code>{ }</code> when returning an object are important — without them
+JS thinks the <code>{</code> is the start of a function body, not an object literal.</p>
+<h3 id="destructuring-in-entries-loops">Destructuring in <code>.entries()</code> loops</h3>
+<pre class="hljs"><code><div><span class="hljs-keyword">for</span> (<span class="hljs-keyword">const</span> [key, value] <span class="hljs-keyword">of</span> <span class="hljs-title class_">Object</span>.<span class="hljs-title function_">entries</span>(obj)) { ... }
+</div></code></pre>
+<p><code>[key, value]</code> is array destructuring — it unpacks the <code>[key, value]</code> pair
+directly into two named variables. Same as Day 1 spread/rest ideas.</p>
+<hr>
+<h2 id="quick-cheat-sheet--which-method-to-use">Quick cheat sheet — which method to use?</h2>
+<table>
+<thead>
+<tr>
+<th>I want to...</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Transform every element</td>
+<td><code>.map()</code></td>
+</tr>
+<tr>
+<td>Keep only some elements</td>
+<td><code>.filter()</code></td>
+</tr>
+<tr>
+<td>Get one specific element</td>
+<td><code>.find()</code></td>
+</tr>
+<tr>
+<td>Check if any element matches</td>
+<td><code>.some()</code></td>
+</tr>
+<tr>
+<td>Loop over object properties</td>
+<td><code>Object.entries()</code></td>
+</tr>
+<tr>
+<td>Just the keys or values</td>
+<td><code>Object.keys()</code> / <code>Object.values()</code></td>
+</tr>
+<tr>
+<td>Rebuild object after transforming</td>
+<td><code>Object.fromEntries()</code></td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="exercises">Exercises</h2>
+<p><strong>Exercise 1</strong></p>
+<p>Given this array:</p>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> servers = [
+  { <span class="hljs-attr">name</span>: <span class="hljs-string">&quot;filesystem&quot;</span>, <span class="hljs-attr">enabled</span>: <span class="hljs-literal">true</span>  },
+  { <span class="hljs-attr">name</span>: <span class="hljs-string">&quot;brave&quot;</span>,      <span class="hljs-attr">enabled</span>: <span class="hljs-literal">false</span> },
+  { <span class="hljs-attr">name</span>: <span class="hljs-string">&quot;memory&quot;</span>,     <span class="hljs-attr">enabled</span>: <span class="hljs-literal">true</span>  },
+];
+</div></code></pre>
+<p>Write one line using <code>.filter()</code> to get only the enabled servers.
+Then write one more line using <code>.map()</code> to get just their names.</p>
+<hr>
+<p><strong>Exercise 2</strong></p>
+<p>Given:</p>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> toolResult = {
+  <span class="hljs-attr">content</span>: [
+    { <span class="hljs-attr">type</span>: <span class="hljs-string">&quot;image&quot;</span>, <span class="hljs-attr">data</span>: <span class="hljs-string">&quot;abc123&quot;</span> },
+    { <span class="hljs-attr">type</span>: <span class="hljs-string">&quot;text&quot;</span>,  <span class="hljs-attr">text</span>: <span class="hljs-string">&quot;The file has 42 lines.&quot;</span> },
+    { <span class="hljs-attr">type</span>: <span class="hljs-string">&quot;text&quot;</span>,  <span class="hljs-attr">text</span>: <span class="hljs-string">&quot;It was last modified today.&quot;</span> },
+  ]
+};
+</div></code></pre>
+<p>Use <code>.find()</code> to get the first text block.
+Then log <code>textContent?.text</code> — what prints?</p>
+<hr>
+<p><strong>Exercise 3</strong></p>
+<p>Given:</p>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> config = {
+  <span class="hljs-attr">brave</span>:      { <span class="hljs-attr">apiKey</span>: <span class="hljs-string">&quot;key1&quot;</span>, <span class="hljs-attr">enabled</span>: <span class="hljs-literal">true</span>  },
+  <span class="hljs-attr">filesystem</span>: { <span class="hljs-attr">apiKey</span>: <span class="hljs-string">&quot;key2&quot;</span>, <span class="hljs-attr">enabled</span>: <span class="hljs-literal">false</span> },
+  <span class="hljs-attr">memory</span>:     { <span class="hljs-attr">apiKey</span>: <span class="hljs-string">&quot;key3&quot;</span>, <span class="hljs-attr">enabled</span>: <span class="hljs-literal">true</span>  },
+};
+</div></code></pre>
+<p>Use <code>Object.entries()</code> and <code>.filter()</code> to keep only entries where <code>enabled</code> is true.
+Then use <code>Object.fromEntries()</code> to turn the result back into an object.</p>
+<hr>
+<p><strong>Exercise 4</strong></p>
+<p>Chain <code>.filter()</code> and <code>.map()</code> in one expression:</p>
+<p>Given:</p>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> messages = [
+  { <span class="hljs-attr">role</span>: <span class="hljs-string">&quot;tool&quot;</span>,      <span class="hljs-attr">content</span>: <span class="hljs-string">&quot;result A&quot;</span>, <span class="hljs-attr">tokens</span>: <span class="hljs-number">50</span>  },
+  { <span class="hljs-attr">role</span>: <span class="hljs-string">&quot;user&quot;</span>,      <span class="hljs-attr">content</span>: <span class="hljs-string">&quot;prompt&quot;</span>,   <span class="hljs-attr">tokens</span>: <span class="hljs-number">10</span>  },
+  { <span class="hljs-attr">role</span>: <span class="hljs-string">&quot;tool&quot;</span>,      <span class="hljs-attr">content</span>: <span class="hljs-string">&quot;result B&quot;</span>, <span class="hljs-attr">tokens</span>: <span class="hljs-number">80</span>  },
+  { <span class="hljs-attr">role</span>: <span class="hljs-string">&quot;assistant&quot;</span>, <span class="hljs-attr">content</span>: <span class="hljs-string">&quot;answer&quot;</span>,   <span class="hljs-attr">tokens</span>: <span class="hljs-number">30</span>  },
+];
+</div></code></pre>
+<p>Get an array of <code>tokens</code> values for tool messages only.
+Expected output: <code>[50, 80]</code></p>
+<hr>
+<h2 id="solutions">Solutions</h2>
+<p><strong>Exercise 1</strong></p>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> enabled = servers.<span class="hljs-title function_">filter</span>(<span class="hljs-function">(<span class="hljs-params">s</span>) =&gt;</span> s.<span class="hljs-property">enabled</span>);
+<span class="hljs-keyword">const</span> names = enabled.<span class="hljs-title function_">map</span>(<span class="hljs-function">(<span class="hljs-params">s</span>) =&gt;</span> s.<span class="hljs-property">name</span>);
+<span class="hljs-comment">// names: [&quot;filesystem&quot;, &quot;memory&quot;]</span>
+</div></code></pre>
+<p><strong>Exercise 2</strong></p>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> textContent = toolResult.<span class="hljs-property">content</span>.<span class="hljs-title function_">find</span>(<span class="hljs-function">(<span class="hljs-params">c</span>) =&gt;</span> c.<span class="hljs-property">type</span> === <span class="hljs-string">&quot;text&quot;</span>);
+<span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(textContent?.<span class="hljs-property">text</span>);   <span class="hljs-comment">// &quot;The file has 42 lines.&quot;</span>
+</div></code></pre>
+<p><code>.find()</code> stops at the first match, so only the first text block is returned.</p>
+<p><strong>Exercise 3</strong></p>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> enabledConfig = <span class="hljs-title class_">Object</span>.<span class="hljs-title function_">fromEntries</span>(
+  <span class="hljs-title class_">Object</span>.<span class="hljs-title function_">entries</span>(config).<span class="hljs-title function_">filter</span>(<span class="hljs-function">(<span class="hljs-params">[name, cfg]</span>) =&gt;</span> cfg.<span class="hljs-property">enabled</span>)
+);
+<span class="hljs-comment">// { brave: { apiKey: &quot;key1&quot;, enabled: true }, memory: { apiKey: &quot;key3&quot;, enabled: true } }</span>
+</div></code></pre>
+<p><strong>Exercise 4</strong></p>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> toolTokens = messages
+  .<span class="hljs-title function_">filter</span>(<span class="hljs-function">(<span class="hljs-params">msg</span>) =&gt;</span> msg.<span class="hljs-property">role</span> === <span class="hljs-string">&quot;tool&quot;</span>)
+  .<span class="hljs-title function_">map</span>(<span class="hljs-function">(<span class="hljs-params">msg</span>) =&gt;</span> msg.<span class="hljs-property">tokens</span>);
+<span class="hljs-comment">// [50, 80]</span>
+</div></code></pre>
+<hr>
+<h2 id="recap">Recap</h2>
+<ul>
+<li><code>.map()</code> transforms — same length, different values. Never mutates.</li>
+<li><code>.filter()</code> narrows — shorter array, same type of elements.</li>
+<li><code>.find()</code> locates — one element or <code>undefined</code>. Stops at first match.</li>
+<li><code>.some()</code> checks — yes/no. Stops as soon as it finds a match.</li>
+<li>Chain methods freely: <code>.filter().map()</code> is idiomatic JavaScript.</li>
+<li><code>Object.entries()</code> unlocks object iteration; <code>Object.fromEntries()</code> closes the loop.</li>
+<li>These six tools cover the majority of data wrangling in <code>week1-3</code>.</li>
+</ul>
+<hr>
+<h2 id="qa">Q&amp;A</h2>
+<p><em>Questions from this lesson will be added here.</em></p>
+
+</body>
+</html>
