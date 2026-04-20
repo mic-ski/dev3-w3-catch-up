@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>day07-lesson.md</title>
+<meta http-equiv="Content-type" content="text/html;charset=UTF-8">
+
+<style>
+/* Tomorrow Theme */
+/* http://jmblog.github.com/color-themes-for-google-code-highlightjs */
+/* Original theme - https://github.com/chriskempson/tomorrow-theme */
+
+/* Tomorrow Comment */
+.hljs-comment,
+.hljs-quote {
+	color: #8e908c;
+}
+
+/* Tomorrow Red */
+.hljs-variable,
+.hljs-template-variable,
+.hljs-tag,
+.hljs-name,
+.hljs-selector-id,
+.hljs-selector-class,
+.hljs-regexp,
+.hljs-deletion {
+	color: #c82829;
+}
+
+/* Tomorrow Orange */
+.hljs-number,
+.hljs-built_in,
+.hljs-builtin-name,
+.hljs-literal,
+.hljs-type,
+.hljs-params,
+.hljs-meta,
+.hljs-link {
+	color: #f5871f;
+}
+
+/* Tomorrow Yellow */
+.hljs-attribute {
+	color: #eab700;
+}
+
+/* Tomorrow Green */
+.hljs-string,
+.hljs-symbol,
+.hljs-bullet,
+.hljs-addition {
+	color: #718c00;
+}
+
+/* Tomorrow Blue */
+.hljs-title,
+.hljs-section {
+	color: #4271ae;
+}
+
+/* Tomorrow Purple */
+.hljs-keyword,
+.hljs-selector-tag {
+	color: #8959a8;
+}
+
+.hljs {
+	display: block;
+	overflow-x: auto;
+	color: #4d4d4c;
+	padding: 0.5em;
+}
+
+.hljs-emphasis {
+	font-style: italic;
+}
+
+.hljs-strong {
+	font-weight: bold;
+}
+</style>
+<link rel="stylesheet" href="file://C:\VSCODE\node-crash-course\dark-theme.css" type="text/css">
+<script src="https://unpkg.com/mermaid/dist/mermaid.min.js"></script>
+</head>
+<body>
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: document.body.classList.contains('vscode-dark') || document.body.classList.contains('vscode-high-contrast')
+          ? 'dark'
+          : 'default'
+    });
+  </script>
+<h1 id="day-7--the-agentic-loop-pattern">Day 7 — The Agentic Loop Pattern</h1>
+<p><strong>Day:</strong> 7 of 8<br>
+<strong>Goal:</strong> Understand the loop that every <code>agent.js</code> in week1-3 uses — so you can read any of them.<br>
+<strong>Connects to real code:</strong> <code>week1-3/01_03_mcp_translator/src/agent.js</code> — 60 lines that power the whole translator agent. Once you understand this loop, you understand every agent in the course.</p>
+<hr>
+<h2 id="1-key-concepts">1. Key concepts</h2>
+<table>
+<thead>
+<tr>
+<th>Term</th>
+<th>What it means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Agent</strong></td>
+<td>A model that can call tools and loop until it has enough information to answer</td>
+</tr>
+<tr>
+<td><strong>Tool call</strong></td>
+<td>The AI saying &quot;run this function for me&quot; — includes <code>name</code>, <code>arguments</code>, <code>call_id</code></td>
+</tr>
+<tr>
+<td><strong>Tool result</strong></td>
+<td>Your code's reply — includes <code>type: &quot;function_call_output&quot;</code>, matching <code>call_id</code>, and <code>output</code></td>
+</tr>
+<tr>
+<td><strong><code>messages</code></strong></td>
+<td>The growing array of everything said so far — user message, AI output, tool results</td>
+</tr>
+<tr>
+<td><strong><code>MAX_STEPS</code></strong></td>
+<td>A hard limit on loop iterations — prevents runaway agents</td>
+</tr>
+<tr>
+<td><strong><code>extractToolCalls</code></strong></td>
+<td>Filter <code>response.output</code> for items with <code>type: &quot;function_call&quot;</code></td>
+</tr>
+<tr>
+<td><strong><code>JSON.parse(toolCall.arguments)</code></strong></td>
+<td>Arguments always arrive as a JSON string — you must parse them</td>
+</tr>
+<tr>
+<td><strong><code>JSON.stringify(result)</code></strong></td>
+<td>Tool output must always be sent back as a string</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="2-the-loop-in-plain-english">2. The loop in plain English</h2>
+<pre class="hljs"><code><div>1. Start with: messages = [{ role: &quot;user&quot;, content: query }]
+
+2. Send messages to the AI
+   └─ AI replies with either:
+       A) tool calls  →  run them, add results to messages, go to step 2
+       B) final text  →  return it, stop
+</div></code></pre>
+<p>That's it. Every agent in week1-3 is this pattern.</p>
+<hr>
+<h2 id="3-what-a-tool-call-looks-like">3. What a tool call looks like</h2>
+<p>When the AI wants to call a tool, <code>response.output</code> contains objects like this:</p>
+<pre class="hljs"><code><div>{
+  <span class="hljs-attr">type</span>: <span class="hljs-string">&quot;function_call&quot;</span>,           <span class="hljs-comment">// this item is a tool call</span>
+  <span class="hljs-attr">name</span>: <span class="hljs-string">&quot;list_files&quot;</span>,              <span class="hljs-comment">// which tool to run</span>
+  <span class="hljs-attr">arguments</span>: <span class="hljs-string">&#x27;{&quot;directory&quot;: &quot;.&quot;}&#x27;</span>, <span class="hljs-comment">// a JSON STRING — always parse it</span>
+  <span class="hljs-attr">call_id</span>: <span class="hljs-string">&quot;call_abc123&quot;</span>           <span class="hljs-comment">// unique ID — you must echo it back</span>
+}
+</div></code></pre>
+<p>You extract these with:</p>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> toolCalls = response.<span class="hljs-property">output</span>.<span class="hljs-title function_">filter</span>(<span class="hljs-function"><span class="hljs-params">item</span> =&gt;</span> item.<span class="hljs-property">type</span> === <span class="hljs-string">&quot;function_call&quot;</span>);
+</div></code></pre>
+<p>The real code wraps this in <code>extractToolCalls(response)</code>.</p>
+<hr>
+<h2 id="4-what-a-tool-result-looks-like">4. What a tool result looks like</h2>
+<p>After you run the tool, you send back:</p>
+<pre class="hljs"><code><div>{
+  <span class="hljs-attr">type</span>: <span class="hljs-string">&quot;function_call_output&quot;</span>,  <span class="hljs-comment">// required</span>
+  <span class="hljs-attr">call_id</span>: <span class="hljs-string">&quot;call_abc123&quot;</span>,        <span class="hljs-comment">// must match the tool call&#x27;s call_id exactly</span>
+  <span class="hljs-attr">output</span>: <span class="hljs-string">&#x27;[&quot;file1.js&quot;,&quot;file2.js&quot;]&#x27;</span> <span class="hljs-comment">// always a STRING — use JSON.stringify()</span>
+}
+</div></code></pre>
+<p>The <code>call_id</code> is how the AI knows which result belongs to which tool call.</p>
+<hr>
+<h2 id="5-how-messages-grow">5. How messages grow</h2>
+<p>See <code>day07/03-message-history.js</code> for a runnable trace. Here's the shape:</p>
+<pre class="hljs"><code><div>messages = [
+  { role: &quot;user&quot;, content: &quot;What files are in the project?&quot; },
+
+  // After step 1 — AI's tool call (pushed from response.output):
+  { type: &quot;function_call&quot;, name: &quot;list_files&quot;, arguments: '{&quot;directory&quot;:&quot;.&quot;}', call_id: &quot;c1&quot; },
+
+  // After running the tool:
+  { type: &quot;function_call_output&quot;, call_id: &quot;c1&quot;, output: '[&quot;agent.js&quot;,&quot;config.js&quot;]' },
+
+  // After step 2 — AI's final answer (pushed from response.output):
+  { type: &quot;message&quot;, content: [{ type: &quot;output_text&quot;, text: &quot;The project has 2 files...&quot; }] }
+]
+</div></code></pre>
+<p>The AI sees the whole growing list each time — that's how it remembers what it already did.</p>
+<hr>
+<h2 id="6-running-tools-in-parallel">6. Running tools in parallel</h2>
+<p>See <code>day07/02-run-tools-parallel.js</code>.</p>
+<p>The AI can request multiple tool calls at once. Running them sequentially would be slow. The real code uses:</p>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> <span class="hljs-title function_">runTools</span> = (<span class="hljs-params">mcpClient, toolCalls</span>) =&gt;
+  <span class="hljs-title class_">Promise</span>.<span class="hljs-title function_">all</span>(toolCalls.<span class="hljs-title function_">map</span>(<span class="hljs-function"><span class="hljs-params">toolCall</span> =&gt;</span> <span class="hljs-title function_">runTool</span>(mcpClient, toolCall)));
+</div></code></pre>
+<ul>
+<li><code>.map()</code> — start each tool call (returns an array of Promises)</li>
+<li><code>Promise.all()</code> — wait for all of them at once</li>
+<li>Result: 3 tools taking 200ms each finish in ~200ms total, not 600ms</li>
+</ul>
+<hr>
+<h2 id="7-why-errors-dont-throw">7. Why errors don't throw</h2>
+<pre class="hljs"><code><div><span class="hljs-keyword">try</span> {
+  <span class="hljs-keyword">const</span> result = <span class="hljs-keyword">await</span> <span class="hljs-title function_">callMcpTool</span>(mcpClient, toolCall.<span class="hljs-property">name</span>, args);
+  <span class="hljs-keyword">return</span> { <span class="hljs-attr">type</span>: <span class="hljs-string">&quot;function_call_output&quot;</span>, <span class="hljs-attr">call_id</span>: toolCall.<span class="hljs-property">call_id</span>, <span class="hljs-attr">output</span>: <span class="hljs-title class_">JSON</span>.<span class="hljs-title function_">stringify</span>(result) };
+} <span class="hljs-keyword">catch</span> (error) {
+  <span class="hljs-comment">// Return error as a result — don&#x27;t throw!</span>
+  <span class="hljs-keyword">return</span> { <span class="hljs-attr">type</span>: <span class="hljs-string">&quot;function_call_output&quot;</span>, <span class="hljs-attr">call_id</span>: toolCall.<span class="hljs-property">call_id</span>, <span class="hljs-attr">output</span>: <span class="hljs-title class_">JSON</span>.<span class="hljs-title function_">stringify</span>({ <span class="hljs-attr">error</span>: error.<span class="hljs-property">message</span> }) };
+}
+</div></code></pre>
+<p>If you threw the error, the whole agent would crash. Instead, the error is returned as a tool result so the AI can read it and decide what to do — retry, use a different tool, or give up gracefully.</p>
+<hr>
+<h2 id="8-reading-the-real-agentjs">8. Reading the real <code>agent.js</code></h2>
+<p>File: <code>week1-3/01_03_mcp_translator/src/agent.js</code><br>
+Annotated copy: <code>day07/04-agent-walkthrough.js</code></p>
+<pre class="hljs"><code><div><span class="hljs-comment">// Line 1-3: imports</span>
+<span class="hljs-keyword">import</span> { chat, extractToolCalls, extractText } <span class="hljs-keyword">from</span> <span class="hljs-string">&quot;./helpers/api.js&quot;</span>;
+<span class="hljs-keyword">import</span> { callMcpTool, mcpToolsToOpenAI } <span class="hljs-keyword">from</span> <span class="hljs-string">&quot;./mcp/client.js&quot;</span>;
+</div></code></pre>
+<p><code>chat()</code> wraps <code>fetch()</code> to the AI API (that's your Day 6 knowledge).<br>
+<code>extractToolCalls</code> and <code>extractText</code> are small helpers over <code>response.output</code>.</p>
+<pre class="hljs"><code><div><span class="hljs-comment">// Line 7-21: runTool</span>
+<span class="hljs-keyword">const</span> <span class="hljs-title function_">runTool</span> = <span class="hljs-keyword">async</span> (<span class="hljs-params">mcpClient, toolCall</span>) =&gt; {
+  <span class="hljs-keyword">const</span> args = <span class="hljs-title class_">JSON</span>.<span class="hljs-title function_">parse</span>(toolCall.<span class="hljs-property">arguments</span>);  <span class="hljs-comment">// parse JSON string → object</span>
+  <span class="hljs-keyword">const</span> result = <span class="hljs-keyword">await</span> <span class="hljs-title function_">callMcpTool</span>(mcpClient, toolCall.<span class="hljs-property">name</span>, args);
+  <span class="hljs-keyword">return</span> { <span class="hljs-attr">type</span>: <span class="hljs-string">&quot;function_call_output&quot;</span>, <span class="hljs-attr">call_id</span>: toolCall.<span class="hljs-property">call_id</span>, <span class="hljs-attr">output</span>: <span class="hljs-title class_">JSON</span>.<span class="hljs-title function_">stringify</span>(result) };
+};
+</div></code></pre>
+<pre class="hljs"><code><div><span class="hljs-comment">// Line 23-24: runTools (parallel execution)</span>
+<span class="hljs-keyword">const</span> <span class="hljs-title function_">runTools</span> = (<span class="hljs-params">mcpClient, toolCalls</span>) =&gt;
+  <span class="hljs-title class_">Promise</span>.<span class="hljs-title function_">all</span>(toolCalls.<span class="hljs-title function_">map</span>(<span class="hljs-function"><span class="hljs-params">toolCall</span> =&gt;</span> <span class="hljs-title function_">runTool</span>(mcpClient, toolCall)));
+</div></code></pre>
+<pre class="hljs"><code><div><span class="hljs-comment">// Line 36-57: the loop</span>
+<span class="hljs-keyword">for</span> (<span class="hljs-keyword">let</span> step = <span class="hljs-number">1</span>; step &lt;= <span class="hljs-variable constant_">MAX_STEPS</span>; step++) {
+  <span class="hljs-keyword">const</span> response = <span class="hljs-keyword">await</span> <span class="hljs-title function_">chat</span>({ <span class="hljs-attr">input</span>: messages, tools });
+  <span class="hljs-keyword">const</span> toolCalls = <span class="hljs-title function_">extractToolCalls</span>(response);
+
+  <span class="hljs-keyword">if</span> (toolCalls.<span class="hljs-property">length</span> === <span class="hljs-number">0</span>) {
+    <span class="hljs-keyword">return</span> { <span class="hljs-attr">response</span>: <span class="hljs-title function_">extractText</span>(response), <span class="hljs-attr">toolCalls</span>: history };  <span class="hljs-comment">// done</span>
+  }
+
+  messages.<span class="hljs-title function_">push</span>(...response.<span class="hljs-property">output</span>);   <span class="hljs-comment">// add AI&#x27;s tool calls to history</span>
+  <span class="hljs-keyword">const</span> results = <span class="hljs-keyword">await</span> <span class="hljs-title function_">runTools</span>(mcpClient, toolCalls);
+  messages.<span class="hljs-title function_">push</span>(...results);           <span class="hljs-comment">// add tool results to history</span>
+}
+</div></code></pre>
+<hr>
+<h2 id="9-exercises">9. Exercises</h2>
+<p><strong>Exercise 1</strong> — Run <code>day07/01-loop-concept.js</code>. Trace what <code>messages</code> contains after each step by adding <code>console.log(messages)</code> before the <code>fakeAI()</code> call.</p>
+<p><strong>Exercise 2</strong> — In <code>day07/02-run-tools-parallel.js</code>, change the three <code>slowTool()</code> delays to 300ms, 500ms, 800ms. What total time do you expect? Run it and confirm.</p>
+<p><strong>Exercise 3</strong> — In <code>day07/01-loop-concept.js</code>, change <code>fakeAI</code> so it always returns a tool call (never a final answer). What happens? Why does <code>MAX_STEPS</code> save you?</p>
+<p><strong>Exercise 4</strong> — Look at the real <code>agent.js</code> (<code>week1-3/01_03_mcp_translator/src/agent.js</code>). Find the line where tool errors are caught and returned instead of thrown. Why is that design choice important?</p>
+<hr>
+<h2 id="10-solutions">10. Solutions</h2>
+<p><strong>Exercise 1</strong> — You should see:</p>
+<ul>
+<li>Before step 1: <code>[{ role: &quot;user&quot;, content: &quot;...&quot; }]</code></li>
+<li>Before step 2: the user message + the tool call object + the tool result object</li>
+</ul>
+<p><strong>Exercise 2</strong> — The three tools take 300ms, 500ms, 800ms in isolation. Running in parallel means total ≈ 800ms (the slowest one), not 1600ms.</p>
+<p><strong>Exercise 3</strong> — The loop runs until <code>step === MAX_STEPS</code>, then throws <code>Error: Max steps (5) reached</code>. Without <code>MAX_STEPS</code>, the loop would run forever (infinite loop).</p>
+<p><strong>Exercise 4</strong> — Line 16-19. The reason: if <code>runTool</code> threw an error, <code>Promise.all</code> would reject, the loop would crash, and the user would get nothing. Returning the error as a result lets the AI see what went wrong and potentially recover.</p>
+<hr>
+<h2 id="11-recap">11. Recap</h2>
+<ul>
+<li>An agent is a <code>for</code> loop: send messages → check for tool calls → run tools → repeat</li>
+<li>Tool calls arrive as objects with <code>type: &quot;function_call&quot;</code>, <code>name</code>, <code>arguments</code> (JSON string), <code>call_id</code></li>
+<li>Tool results go back as <code>{ type: &quot;function_call_output&quot;, call_id, output }</code> — output is always a string</li>
+<li>The <code>messages</code> array grows each step — it's the agent's memory</li>
+<li><code>Promise.all(toolCalls.map(...))</code> runs all tool calls in parallel</li>
+<li>Errors inside <code>runTool</code> are caught and returned as results, not thrown</li>
+<li><code>MAX_STEPS</code> is the safety valve against infinite loops</li>
+</ul>
+<hr>
+<h2 id="12-qa">12. Q&amp;A</h2>
+<p><em>Questions from this lesson will be added here.</em></p>
+
+</body>
+</html>

@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>day08-lesson.md</title>
+<meta http-equiv="Content-type" content="text/html;charset=UTF-8">
+
+<style>
+/* Tomorrow Theme */
+/* http://jmblog.github.com/color-themes-for-google-code-highlightjs */
+/* Original theme - https://github.com/chriskempson/tomorrow-theme */
+
+/* Tomorrow Comment */
+.hljs-comment,
+.hljs-quote {
+	color: #8e908c;
+}
+
+/* Tomorrow Red */
+.hljs-variable,
+.hljs-template-variable,
+.hljs-tag,
+.hljs-name,
+.hljs-selector-id,
+.hljs-selector-class,
+.hljs-regexp,
+.hljs-deletion {
+	color: #c82829;
+}
+
+/* Tomorrow Orange */
+.hljs-number,
+.hljs-built_in,
+.hljs-builtin-name,
+.hljs-literal,
+.hljs-type,
+.hljs-params,
+.hljs-meta,
+.hljs-link {
+	color: #f5871f;
+}
+
+/* Tomorrow Yellow */
+.hljs-attribute {
+	color: #eab700;
+}
+
+/* Tomorrow Green */
+.hljs-string,
+.hljs-symbol,
+.hljs-bullet,
+.hljs-addition {
+	color: #718c00;
+}
+
+/* Tomorrow Blue */
+.hljs-title,
+.hljs-section {
+	color: #4271ae;
+}
+
+/* Tomorrow Purple */
+.hljs-keyword,
+.hljs-selector-tag {
+	color: #8959a8;
+}
+
+.hljs {
+	display: block;
+	overflow-x: auto;
+	color: #4d4d4c;
+	padding: 0.5em;
+}
+
+.hljs-emphasis {
+	font-style: italic;
+}
+
+.hljs-strong {
+	font-weight: bold;
+}
+</style>
+<link rel="stylesheet" href="file://C:\VSCODE\node-crash-course\dark-theme.css" type="text/css">
+<script src="https://unpkg.com/mermaid/dist/mermaid.min.js"></script>
+</head>
+<body>
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: document.body.classList.contains('vscode-dark') || document.body.classList.contains('vscode-high-contrast')
+          ? 'dark'
+          : 'default'
+    });
+  </script>
+<h1 id="day-8--mcp-and-typescript-basics">Day 8 — MCP and TypeScript Basics</h1>
+<p><strong>Day 8 of 8 — the final lesson</strong></p>
+<hr>
+<h2 id="goal">Goal</h2>
+<p>Understand what MCP is and how it works at the concept level, then learn just enough
+TypeScript to read <code>.ts</code> files without being confused.</p>
+<p>By the end you can open any file in <code>01_03_mcp_core</code> or <code>mcp/files-mcp</code> and follow what
+it is doing.</p>
+<hr>
+<h2 id="how-it-connects-to-the-real-code">How it connects to the real code</h2>
+<ul>
+<li><code>01_03_mcp_core/src/server.js</code> — a JS MCP server with tools, resources, and prompts</li>
+<li><code>01_03_mcp_core/src/client.js</code> — the client that spawns and connects to that server</li>
+<li><code>mcp/files-mcp/src/core/mcp.ts</code> — a TypeScript MCP server, same structure as above</li>
+</ul>
+<p>Once you understand the pattern once, you can read all of them.</p>
+<hr>
+<h2 id="part-a--mcp-concepts">Part A — MCP concepts</h2>
+<h3 id="what-mcp-is">What MCP is</h3>
+<p><strong>MCP</strong> (Model Context Protocol) is a standard protocol that lets AI clients and tool
+servers talk to each other.</p>
+<p><strong>Why it exists:</strong> before MCP, every AI app invented its own way to call tools.
+MCP standardises this so one server works with many clients — Claude Desktop, Cursor,
+your own code, all using the same protocol.</p>
+<hr>
+<h3 id="server-vs-client">Server vs client</h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Role</th>
+<th>Examples</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Server</strong></td>
+<td>capability provider</td>
+<td><code>server.js</code>, <code>mcp.ts</code></td>
+</tr>
+<tr>
+<td><strong>Client</strong></td>
+<td>host application</td>
+<td><code>client.js</code>, Claude Desktop</td>
+</tr>
+</tbody>
+</table>
+<p>The server is spawned as a <strong>subprocess</strong> by the client. They communicate via
+<strong>stdin/stdout</strong> (the stdio transport). This is why you see <code>StdioServerTransport</code> and
+<code>StdioClientTransport</code> in the code.</p>
+<pre class="hljs"><code><div>Your app (client)
+  → spawns → server process
+  → sends JSON over stdin →
+  ← receives JSON over stdout ←
+</div></code></pre>
+<hr>
+<h3 id="the-four-capabilities">The four capabilities</h3>
+<h4 id="tools--actions-the-ai-can-invoke">Tools — actions the AI can invoke</h4>
+<p>A tool is like a function the AI can call. It has:</p>
+<ul>
+<li>a <strong>name</strong> — <code>&quot;calculate&quot;</code></li>
+<li>a <strong>description</strong> — the AI reads this to know when to use it</li>
+<li>an <strong>input schema</strong> — what arguments it expects (validated by Zod)</li>
+<li>a <strong>handler</strong> — the async function that does the work</li>
+</ul>
+<pre class="hljs"><code><div><span class="hljs-comment">// From tools.js (simplified)</span>
+{
+  <span class="hljs-attr">name</span>: <span class="hljs-string">&quot;calculate&quot;</span>,
+  <span class="hljs-attr">config</span>: {
+    <span class="hljs-attr">description</span>: <span class="hljs-string">&quot;Performs basic arithmetic&quot;</span>,
+    <span class="hljs-attr">inputSchema</span>: {
+      <span class="hljs-attr">operation</span>: z.<span class="hljs-title function_">enum</span>([<span class="hljs-string">&quot;add&quot;</span>, <span class="hljs-string">&quot;subtract&quot;</span>, <span class="hljs-string">&quot;multiply&quot;</span>, <span class="hljs-string">&quot;divide&quot;</span>]),
+      <span class="hljs-attr">a</span>: z.<span class="hljs-title function_">number</span>(),
+      <span class="hljs-attr">b</span>: z.<span class="hljs-title function_">number</span>()
+    }
+  },
+  <span class="hljs-attr">handler</span>: <span class="hljs-title function_">async</span> ({ operation, a, b }) =&gt; {
+    <span class="hljs-comment">// returns a result object</span>
+    <span class="hljs-keyword">return</span> { <span class="hljs-attr">content</span>: [{ <span class="hljs-attr">type</span>: <span class="hljs-string">&quot;text&quot;</span>, <span class="hljs-attr">text</span>: <span class="hljs-title class_">String</span>(a + b) }] };
+  }
+}
+</div></code></pre>
+<p>The <code>z.</code> stuff is <strong>Zod</strong> — a validation library. You don't need to master it.
+Just read <code>z.string()</code> as &quot;expects a string&quot;, <code>z.number()</code> as &quot;expects a number&quot;,
+<code>z.enum([...])</code> as &quot;must be one of these values&quot;.</p>
+<hr>
+<h4 id="resources--read-only-data-the-ai-can-read">Resources — read-only data the AI can read</h4>
+<p>A resource is data the server exposes. Think of it like a read-only file or config value.</p>
+<pre class="hljs"><code><div><span class="hljs-comment">// From resources.js (simplified)</span>
+{
+  <span class="hljs-attr">id</span>: <span class="hljs-string">&quot;project-config&quot;</span>,
+  <span class="hljs-attr">uri</span>: <span class="hljs-string">&quot;config://project&quot;</span>,   <span class="hljs-comment">// custom URI — just an identifier, not a real URL</span>
+  <span class="hljs-attr">handler</span>: <span class="hljs-title function_">async</span> () =&gt; ({
+    <span class="hljs-attr">contents</span>: [{
+      <span class="hljs-attr">uri</span>: <span class="hljs-string">&quot;config://project&quot;</span>,
+      <span class="hljs-attr">mimeType</span>: <span class="hljs-string">&quot;application/json&quot;</span>,
+      <span class="hljs-attr">text</span>: <span class="hljs-title class_">JSON</span>.<span class="hljs-title function_">stringify</span>({ <span class="hljs-attr">name</span>: <span class="hljs-string">&quot;demo&quot;</span>, <span class="hljs-attr">version</span>: <span class="hljs-string">&quot;1.0.0&quot;</span> })
+    }]
+  })
+}
+</div></code></pre>
+<p>The client can list resources (<code>listResources</code>) and read them (<code>readResource</code>).</p>
+<hr>
+<h4 id="prompts--reusable-message-templates">Prompts — reusable message templates</h4>
+<p>A prompt is a template that generates a message array. The AI or client calls it with
+parameters and gets back structured messages.</p>
+<pre class="hljs"><code><div><span class="hljs-comment">// From prompts.js (simplified)</span>
+{
+  <span class="hljs-attr">name</span>: <span class="hljs-string">&quot;code-review&quot;</span>,
+  <span class="hljs-attr">handler</span>: <span class="hljs-title function_">async</span> ({ code, language = <span class="hljs-string">&quot;js&quot;</span>, focus = <span class="hljs-string">&quot;all&quot;</span> }) =&gt; ({
+    <span class="hljs-attr">messages</span>: [{
+      <span class="hljs-attr">role</span>: <span class="hljs-string">&quot;user&quot;</span>,
+      <span class="hljs-attr">content</span>: { <span class="hljs-attr">type</span>: <span class="hljs-string">&quot;text&quot;</span>, <span class="hljs-attr">text</span>: <span class="hljs-string">`Review this <span class="hljs-subst">${language}</span> code:\n<span class="hljs-subst">${code}</span>`</span> }
+    }]
+  })
+}
+</div></code></pre>
+<hr>
+<h4 id="sampling--server-asks-client-to-call-an-llm">Sampling — server asks client to call an LLM</h4>
+<p>Normally the client calls the server's tools. Sampling reverses this:
+the <strong>server</strong> asks the <strong>client</strong> to make an LLM call on its behalf.</p>
+<p>In <code>tools.js</code>, the <code>summarize_with_confirmation</code> tool uses sampling:</p>
+<pre class="hljs"><code><div><span class="hljs-comment">// Server asks client to summarize using the client&#x27;s LLM</span>
+<span class="hljs-keyword">const</span> result = <span class="hljs-keyword">await</span> extra.<span class="hljs-title function_">sendRequest</span>(<span class="hljs-title function_">samplingMessage</span>(text, style, maxLength), samplingResponseSchema);
+</div></code></pre>
+<p><code>extra.sendRequest()</code> is how the server sends a request back to the client.</p>
+<hr>
+<h4 id="elicitation--server-asks-client-for-user-input">Elicitation — server asks client for user input</h4>
+<p>Elicitation also reverses the direction. The <strong>server</strong> asks the <strong>client</strong> to collect
+input from the user (e.g. show a form).</p>
+<pre class="hljs"><code><div><span class="hljs-comment">// Server asks client to show a confirmation form</span>
+<span class="hljs-keyword">const</span> confirmation = <span class="hljs-keyword">await</span> extra.<span class="hljs-title function_">sendRequest</span>(<span class="hljs-title function_">confirmationForm</span>(text), elicitationResponseSchema);
+
+<span class="hljs-keyword">if</span> (confirmation.<span class="hljs-property">action</span> !== <span class="hljs-string">&quot;accept&quot;</span>) {
+  <span class="hljs-keyword">return</span> <span class="hljs-title function_">textResult</span>(<span class="hljs-string">&quot;Cancelled by user.&quot;</span>);
+}
+</div></code></pre>
+<p>Both sampling and elicitation use <code>extra.sendRequest()</code> inside a tool handler.</p>
+<hr>
+<h3 id="reading-serverjs-line-by-line">Reading server.js line by line</h3>
+<p>Open: <code>C:\VSCODE\4th-devs_weeks\week1-3\01_03_mcp_core\src\server.js</code></p>
+<pre class="hljs"><code><div><span class="hljs-comment">// Line 15–19: imports</span>
+<span class="hljs-keyword">import</span> { <span class="hljs-title class_">McpServer</span> } <span class="hljs-keyword">from</span> <span class="hljs-string">&quot;@modelcontextprotocol/sdk/server/mcp.js&quot;</span>;
+<span class="hljs-keyword">import</span> { <span class="hljs-title class_">StdioServerTransport</span> } <span class="hljs-keyword">from</span> <span class="hljs-string">&quot;@modelcontextprotocol/sdk/server/stdio.js&quot;</span>;
+<span class="hljs-keyword">import</span> { tools } <span class="hljs-keyword">from</span> <span class="hljs-string">&quot;./tools.js&quot;</span>;
+<span class="hljs-keyword">import</span> { resources } <span class="hljs-keyword">from</span> <span class="hljs-string">&quot;./resources.js&quot;</span>;
+<span class="hljs-keyword">import</span> { prompts } <span class="hljs-keyword">from</span> <span class="hljs-string">&quot;./prompts.js&quot;</span>;
+</div></code></pre>
+<pre class="hljs"><code><div><span class="hljs-comment">// Lines 21–40: createServer()</span>
+<span class="hljs-keyword">const</span> <span class="hljs-title function_">createServer</span> = (<span class="hljs-params"></span>) =&gt; {
+  <span class="hljs-keyword">const</span> server = <span class="hljs-keyword">new</span> <span class="hljs-title class_">McpServer</span>(
+    { <span class="hljs-attr">name</span>: <span class="hljs-string">&quot;mcp-core-demo&quot;</span>, <span class="hljs-attr">version</span>: <span class="hljs-string">&quot;1.0.0&quot;</span> },
+    { <span class="hljs-attr">capabilities</span>: { <span class="hljs-attr">tools</span>: {}, <span class="hljs-attr">resources</span>: {}, <span class="hljs-attr">prompts</span>: {} } }
+    <span class="hljs-comment">//                ↑ tells the client what this server supports</span>
+  );
+
+  <span class="hljs-comment">// Register each tool/resource/prompt from its array</span>
+  tools.<span class="hljs-title function_">forEach</span>(<span class="hljs-function">(<span class="hljs-params">{ name, config, handler }</span>) =&gt;</span>
+    server.<span class="hljs-title function_">registerTool</span>(name, config, handler)
+  );
+  <span class="hljs-comment">// same for resources and prompts...</span>
+
+  <span class="hljs-keyword">return</span> server;
+};
+</div></code></pre>
+<pre class="hljs"><code><div><span class="hljs-comment">// Lines 42–49: main()</span>
+<span class="hljs-keyword">const</span> <span class="hljs-title function_">main</span> = <span class="hljs-keyword">async</span> (<span class="hljs-params"></span>) =&gt; {
+  <span class="hljs-keyword">const</span> server = <span class="hljs-title function_">createServer</span>();
+  <span class="hljs-keyword">await</span> server.<span class="hljs-title function_">connect</span>(<span class="hljs-keyword">new</span> <span class="hljs-title class_">StdioServerTransport</span>());
+  <span class="hljs-comment">//                    ↑ now listening on stdin, writing to stdout</span>
+
+  <span class="hljs-keyword">const</span> <span class="hljs-title function_">exit</span> = <span class="hljs-keyword">async</span> (<span class="hljs-params"></span>) =&gt; { <span class="hljs-keyword">await</span> server.<span class="hljs-title function_">close</span>(); process.<span class="hljs-title function_">exit</span>(<span class="hljs-number">0</span>); };
+  process.<span class="hljs-title function_">on</span>(<span class="hljs-string">&quot;SIGINT&quot;</span>, exit);   <span class="hljs-comment">// Ctrl+C</span>
+  process.<span class="hljs-title function_">on</span>(<span class="hljs-string">&quot;SIGTERM&quot;</span>, exit);  <span class="hljs-comment">// OS kill</span>
+};
+</div></code></pre>
+<p><strong>Mental model:</strong></p>
+<pre class="hljs"><code><div>server.js = wiring only
+  1. create McpServer
+  2. register capabilities (loop over arrays)
+  3. connect to transport
+  4. handle shutdown signals
+The actual logic is in tools.js, resources.js, prompts.js
+</div></code></pre>
+<hr>
+<h3 id="reading-clientjs-line-by-line">Reading client.js line by line</h3>
+<p>Open: <code>C:\VSCODE\4th-devs_weeks\week1-3\01_03_mcp_core\src\client.js</code></p>
+<pre class="hljs"><code><div><span class="hljs-comment">// Creates a Client (the host side)</span>
+<span class="hljs-keyword">const</span> client = <span class="hljs-keyword">new</span> <span class="hljs-title class_">Client</span>(
+  { <span class="hljs-attr">name</span>: <span class="hljs-string">&quot;mcp-core-client&quot;</span>, <span class="hljs-attr">version</span>: <span class="hljs-string">&quot;1.0.0&quot;</span> },
+  {
+    <span class="hljs-attr">capabilities</span>: {
+      <span class="hljs-attr">sampling</span>: {},          <span class="hljs-comment">// &quot;I can handle LLM calls from the server&quot;</span>
+      <span class="hljs-attr">elicitation</span>: { <span class="hljs-attr">form</span>: {} }  <span class="hljs-comment">// &quot;I can show forms to the user&quot;</span>
+    }
+  }
+);
+
+<span class="hljs-comment">// Register handlers for server-initiated requests (sampling + elicitation)</span>
+client.<span class="hljs-title function_">setRequestHandler</span>(<span class="hljs-title class_">CreateMessageRequestSchema</span>, <span class="hljs-title function_">createSamplingHandler</span>(model));
+client.<span class="hljs-title function_">setRequestHandler</span>(<span class="hljs-title class_">ElicitRequestSchema</span>, <span class="hljs-title function_">createElicitationHandler</span>({ onElicitation }));
+</div></code></pre>
+<pre class="hljs"><code><div><span class="hljs-comment">// Spawn the server as a subprocess and connect</span>
+<span class="hljs-keyword">const</span> transport = <span class="hljs-keyword">new</span> <span class="hljs-title class_">StdioClientTransport</span>({
+  <span class="hljs-attr">command</span>: <span class="hljs-string">&quot;node&quot;</span>,
+  <span class="hljs-attr">args</span>: [resolvedPath],   <span class="hljs-comment">// path to server.js</span>
+  <span class="hljs-attr">stderr</span>: <span class="hljs-string">&quot;inherit&quot;</span>       <span class="hljs-comment">// server errors show in the client&#x27;s terminal</span>
+});
+
+<span class="hljs-keyword">await</span> client.<span class="hljs-title function_">connect</span>(transport);
+</div></code></pre>
+<hr>
+<h2 id="part-b--typescript-basics">Part B — TypeScript basics</h2>
+<h3 id="what-typescript-is">What TypeScript is</h3>
+<p>TypeScript = JavaScript + type annotations.</p>
+<p>Before your code runs, TypeScript compiles the <code>.ts</code> file to a <code>.js</code> file.
+Node.js only ever runs the <code>.js</code> output — it never sees <code>.ts</code>.</p>
+<p><strong>Why it exists:</strong> catches mistakes before runtime. If you pass a string where a number
+is expected, TypeScript tells you during compilation, not when a user hits a bug.</p>
+<p><strong>You don't need to write TypeScript.</strong> You just need to read it.</p>
+<hr>
+<h3 id="type-annotations-on-variables">Type annotations on variables</h3>
+<pre class="hljs"><code><div><span class="hljs-comment">// After the : is the type — TypeScript only, stripped at compile time</span>
+<span class="hljs-keyword">const</span> <span class="hljs-attr">name</span>: <span class="hljs-built_in">string</span> = <span class="hljs-string">&quot;Alice&quot;</span>;
+<span class="hljs-keyword">const</span> <span class="hljs-attr">age</span>: <span class="hljs-built_in">number</span> = <span class="hljs-number">30</span>;
+<span class="hljs-keyword">const</span> <span class="hljs-attr">active</span>: <span class="hljs-built_in">boolean</span> = <span class="hljs-literal">true</span>;
+</div></code></pre>
+<p>In Python terms: like type hints — <code>name: str = &quot;Alice&quot;</code>.</p>
+<hr>
+<h3 id="type-annotations-on-functions">Type annotations on functions</h3>
+<pre class="hljs"><code><div><span class="hljs-keyword">function</span> <span class="hljs-title function_">add</span>(<span class="hljs-params"><span class="hljs-attr">a</span>: <span class="hljs-built_in">number</span>, <span class="hljs-attr">b</span>: <span class="hljs-built_in">number</span></span>): <span class="hljs-built_in">number</span> {
+  <span class="hljs-keyword">return</span> a + b;
+}
+<span class="hljs-comment">// reads as: add takes two numbers, returns a number</span>
+</div></code></pre>
+<p>Without TypeScript this is just:</p>
+<pre class="hljs"><code><div><span class="hljs-keyword">function</span> <span class="hljs-title function_">add</span>(<span class="hljs-params">a, b</span>) {
+  <span class="hljs-keyword">return</span> a + b;
+}
+</div></code></pre>
+<hr>
+<h3 id="interfaces">Interfaces</h3>
+<p>An interface describes the shape of an object. It's only for TypeScript — it doesn't
+exist at runtime.</p>
+<pre class="hljs"><code><div><span class="hljs-keyword">interface</span> <span class="hljs-title class_">ServerOptions</span> {
+  <span class="hljs-attr">name</span>: <span class="hljs-built_in">string</span>;          <span class="hljs-comment">// required</span>
+  <span class="hljs-attr">version</span>: <span class="hljs-built_in">string</span>;       <span class="hljs-comment">// required</span>
+  <span class="hljs-attr">instructions</span>?: <span class="hljs-built_in">string</span>; <span class="hljs-comment">// optional — the ? means &quot;may be absent&quot;</span>
+}
+</div></code></pre>
+<p>In Python terms: like a <code>TypedDict</code> or <code>dataclass</code>.</p>
+<p>If a function takes a <code>ServerOptions</code>, TypeScript checks that the object has <code>name</code> and
+<code>version</code>. If you forget one, it's a compile error.</p>
+<hr>
+<h3 id="reading-mcpts-line-by-line">Reading mcp.ts line by line</h3>
+<p>Open: <code>C:\VSCODE\4th-devs_weeks\week1-3\mcp\files-mcp\src\core\mcp.ts</code></p>
+<pre class="hljs"><code><div><span class="hljs-comment">// Lines 8–15: the interface</span>
+<span class="hljs-keyword">export</span> <span class="hljs-keyword">interface</span> <span class="hljs-title class_">ServerOptions</span> {
+  <span class="hljs-attr">name</span>: <span class="hljs-built_in">string</span>;
+  <span class="hljs-attr">version</span>: <span class="hljs-built_in">string</span>;
+  <span class="hljs-attr">instructions</span>?: <span class="hljs-built_in">string</span>;  <span class="hljs-comment">// ? = optional</span>
+}
+</div></code></pre>
+<pre class="hljs"><code><div><span class="hljs-comment">// Line 25: function signature</span>
+<span class="hljs-keyword">export</span> <span class="hljs-keyword">function</span> <span class="hljs-title function_">buildServer</span>(<span class="hljs-params"><span class="hljs-attr">options</span>: <span class="hljs-title class_">ServerOptions</span></span>): <span class="hljs-title class_">McpServer</span> {
+<span class="hljs-comment">//                          ↑ must match the interface   ↑ return type</span>
+</div></code></pre>
+<pre class="hljs"><code><div><span class="hljs-comment">// Lines 28–34: the McpServer creation</span>
+<span class="hljs-keyword">const</span> server = <span class="hljs-keyword">new</span> <span class="hljs-title class_">McpServer</span>(
+  { name, version },
+  {
+    <span class="hljs-attr">capabilities</span>: <span class="hljs-title function_">buildCapabilities</span>(),
+    <span class="hljs-attr">instructions</span>: instructions ?? config.<span class="hljs-property">INSTRUCTIONS</span>,
+    <span class="hljs-comment">//            ↑ nullish coalescing (Day 1) — use passed value or config default</span>
+  },
+);
+</div></code></pre>
+<pre class="hljs"><code><div><span class="hljs-comment">// Lines 37–39: register everything</span>
+<span class="hljs-title function_">registerTools</span>(server);
+<span class="hljs-title function_">registerPrompts</span>(server);
+<span class="hljs-title function_">registerResources</span>(server);
+</div></code></pre>
+<p><strong>Strategy for reading TypeScript:</strong> ignore the <code>: TypeName</code> parts. The logic underneath
+is plain JavaScript.</p>
+<hr>
+<h2 id="exercises">Exercises</h2>
+<p><strong>Exercise 1</strong></p>
+<p>Open <code>tools.js</code> in <code>01_03_mcp_core/src/</code>. Find the <code>calculate</code> tool.</p>
+<ul>
+<li>What is the name of the tool?</li>
+<li>What does the handler return for <code>{ operation: &quot;multiply&quot;, a: 3, b: 4 }</code>?</li>
+</ul>
+<p><strong>Exercise 2</strong></p>
+<p>Open <code>resources.js</code>. There are two resources.</p>
+<ul>
+<li>Which one is static (always the same)? Which is dynamic?</li>
+<li>How does the dynamic one know how many requests have been made?</li>
+</ul>
+<p><strong>Exercise 3</strong></p>
+<p>Look at this TypeScript function signature:</p>
+<pre class="hljs"><code><div><span class="hljs-keyword">function</span> <span class="hljs-title function_">greet</span>(<span class="hljs-params"><span class="hljs-attr">name</span>: <span class="hljs-built_in">string</span>, <span class="hljs-attr">times</span>?: <span class="hljs-built_in">number</span></span>): <span class="hljs-built_in">string</span>
+</div></code></pre>
+<ul>
+<li>What type must <code>name</code> be?</li>
+<li>Is <code>times</code> required or optional?</li>
+<li>What does the function return?</li>
+</ul>
+<p><strong>Exercise 4</strong></p>
+<p>Open <code>client.js</code>. The client declares two capabilities: <code>sampling</code> and <code>elicitation</code>.</p>
+<ul>
+<li>What does declaring <code>sampling</code> mean?</li>
+<li>What line spawns the server as a subprocess?</li>
+</ul>
+<hr>
+<h2 id="solutions">Solutions</h2>
+<p><strong>Exercise 1</strong></p>
+<p>The tool name is <code>&quot;calculate&quot;</code>.<br>
+For <code>multiply, 3, 4</code>: it returns <code>{ content: [{ type: &quot;text&quot;, text: &quot;12&quot; }] }</code>.</p>
+<p><strong>Exercise 2</strong></p>
+<ul>
+<li>Static: <code>&quot;project-config&quot;</code> (uri: <code>config://project</code>) — the handler always returns the same hardcoded JSON.</li>
+<li>Dynamic: <code>&quot;runtime-stats&quot;</code> (uri: <code>data://stats</code>) — it uses module-level variables <code>startTime</code> and <code>requestCount</code>. <code>requestCount</code> increments on every read.</li>
+</ul>
+<p><strong>Exercise 3</strong></p>
+<ul>
+<li><code>name</code> must be a <code>string</code></li>
+<li><code>times</code> is optional (the <code>?</code>)</li>
+<li>Returns a <code>string</code></li>
+</ul>
+<p><strong>Exercise 4</strong></p>
+<p>Declaring <code>sampling</code> means the client is saying: &quot;if the server sends me a <code>sampling/createMessage</code> request, I can handle it (call an LLM and return the result).&quot;</p>
+<p>The server is spawned here:</p>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> transport = <span class="hljs-keyword">new</span> <span class="hljs-title class_">StdioClientTransport</span>({
+  <span class="hljs-attr">command</span>: <span class="hljs-string">&quot;node&quot;</span>,
+  <span class="hljs-attr">args</span>: [resolvedPath],   <span class="hljs-comment">// ← spawns: node server.js</span>
+  ...
+});
+</div></code></pre>
+<hr>
+<h2 id="recap">Recap</h2>
+<table>
+<thead>
+<tr>
+<th>Concept</th>
+<th>One line</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MCP</td>
+<td>Standard protocol so AI clients and servers can talk to each other</td>
+</tr>
+<tr>
+<td>Server</td>
+<td>Provides tools/resources/prompts, runs as a subprocess</td>
+</tr>
+<tr>
+<td>Client</td>
+<td>Host app, spawns the server, calls its capabilities</td>
+</tr>
+<tr>
+<td>Tool</td>
+<td>An action the AI can invoke</td>
+</tr>
+<tr>
+<td>Resource</td>
+<td>Read-only data the AI can read</td>
+</tr>
+<tr>
+<td>Prompt</td>
+<td>Reusable message template with parameters</td>
+</tr>
+<tr>
+<td>Sampling</td>
+<td>Server asks client to call an LLM</td>
+</tr>
+<tr>
+<td>Elicitation</td>
+<td>Server asks client to collect user input</td>
+</tr>
+<tr>
+<td>stdio transport</td>
+<td>Client and server communicate via stdin/stdout</td>
+</tr>
+<tr>
+<td>TypeScript</td>
+<td>JavaScript + type annotations, compiled to JS before running</td>
+</tr>
+<tr>
+<td>Interface</td>
+<td>Describes object shape — compile-time only, gone at runtime</td>
+</tr>
+<tr>
+<td><code>?</code> on a property</td>
+<td>Marks it optional — may be absent</td>
+</tr>
+</tbody>
+</table>
+<p><strong>How to read TypeScript:</strong> remove the <code>: TypeName</code> parts and the <code>interface</code> blocks.
+What remains is plain JavaScript.</p>
+<hr>
+<h2 id="qa">Q&amp;A</h2>
+<p><em>(Questions from this lesson will be added here.)</em></p>
+<hr>
+<h2 id="course-complete">Course complete</h2>
+<p>You have now covered:</p>
+<table>
+<thead>
+<tr>
+<th>Day</th>
+<th>Topic</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Optional chaining, nullish coalescing, spread/rest</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Array methods: map, filter, find, some, Object.entries</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Promise.all and parallel async</td>
+</tr>
+<tr>
+<td>4</td>
+<td>ES module paths, setInterval, signal handlers</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Set, Map, Buffer, regex</td>
+</tr>
+<tr>
+<td>6</td>
+<td>How AI APIs work (fetch layer)</td>
+</tr>
+<tr>
+<td>7</td>
+<td>The agentic loop pattern</td>
+</tr>
+<tr>
+<td>8</td>
+<td>MCP concepts + TypeScript basics</td>
+</tr>
+</tbody>
+</table>
+<p>You can now open any file in <code>week1-3</code> and follow what it is doing.</p>
+
+</body>
+</html>

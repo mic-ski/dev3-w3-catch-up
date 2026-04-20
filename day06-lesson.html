@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>day06-lesson.md</title>
+<meta http-equiv="Content-type" content="text/html;charset=UTF-8">
+
+<style>
+/* Tomorrow Theme */
+/* http://jmblog.github.com/color-themes-for-google-code-highlightjs */
+/* Original theme - https://github.com/chriskempson/tomorrow-theme */
+
+/* Tomorrow Comment */
+.hljs-comment,
+.hljs-quote {
+	color: #8e908c;
+}
+
+/* Tomorrow Red */
+.hljs-variable,
+.hljs-template-variable,
+.hljs-tag,
+.hljs-name,
+.hljs-selector-id,
+.hljs-selector-class,
+.hljs-regexp,
+.hljs-deletion {
+	color: #c82829;
+}
+
+/* Tomorrow Orange */
+.hljs-number,
+.hljs-built_in,
+.hljs-builtin-name,
+.hljs-literal,
+.hljs-type,
+.hljs-params,
+.hljs-meta,
+.hljs-link {
+	color: #f5871f;
+}
+
+/* Tomorrow Yellow */
+.hljs-attribute {
+	color: #eab700;
+}
+
+/* Tomorrow Green */
+.hljs-string,
+.hljs-symbol,
+.hljs-bullet,
+.hljs-addition {
+	color: #718c00;
+}
+
+/* Tomorrow Blue */
+.hljs-title,
+.hljs-section {
+	color: #4271ae;
+}
+
+/* Tomorrow Purple */
+.hljs-keyword,
+.hljs-selector-tag {
+	color: #8959a8;
+}
+
+.hljs {
+	display: block;
+	overflow-x: auto;
+	color: #4d4d4c;
+	padding: 0.5em;
+}
+
+.hljs-emphasis {
+	font-style: italic;
+}
+
+.hljs-strong {
+	font-weight: bold;
+}
+</style>
+<link rel="stylesheet" href="file://C:\VSCODE\node-crash-course\dark-theme.css" type="text/css">
+<script src="https://unpkg.com/mermaid/dist/mermaid.min.js"></script>
+</head>
+<body>
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: document.body.classList.contains('vscode-dark') || document.body.classList.contains('vscode-high-contrast')
+          ? 'dark'
+          : 'default'
+    });
+  </script>
+<h1 id="day-6--how-ai-apis-work-the-fetch-layer">Day 6 — How AI APIs Work (the fetch layer)</h1>
+<p><strong>Goal:</strong> Understand how <code>ai.js</code> sends a request to an AI provider and reads the reply — so the whole codebase becomes readable.</p>
+<p><strong>Connects to real code:</strong> Every sub-project in <code>week1-3</code> has an <code>ai.js</code>. It always does the same thing: build a JSON body, <code>POST</code> it to an endpoint, parse the JSON response, extract text (or tool calls). Once you understand one <code>ai.js</code>, you understand them all.</p>
+<hr>
+<h2 id="1-key-concepts">1. Key concepts</h2>
+<table>
+<thead>
+<tr>
+<th>Term</th>
+<th>What it means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Responses API</strong></td>
+<td>OpenAI's newer API format (different from the older Chat Completions)</td>
+</tr>
+<tr>
+<td><strong><code>fetch(url, options)</code></strong></td>
+<td>Built-in function to make HTTP requests — same in browser and Node.js 18+</td>
+</tr>
+<tr>
+<td><strong><code>response.ok</code></strong></td>
+<td><code>true</code> if HTTP status is 200–299; <code>false</code> for 4xx/5xx errors</td>
+</tr>
+<tr>
+<td><strong><code>response.json()</code></strong></td>
+<td>Reads the response body and parses it as JSON — returns a Promise</td>
+</tr>
+<tr>
+<td><strong><code>Authorization: Bearer TOKEN</code></strong></td>
+<td>How AI APIs authenticate you — the API key goes in this header</td>
+</tr>
+<tr>
+<td><strong><code>JSON.stringify(obj)</code></strong></td>
+<td>Converts a JS object → a JSON string (for the request body)</td>
+</tr>
+<tr>
+<td><strong><code>output_text</code></strong></td>
+<td>Shorthand field in the response that holds the assistant's reply</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="2-how-fetch-works">2. How <code>fetch()</code> works</h2>
+<p>See <code>day06/01-fetch-basics.js</code></p>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> response = <span class="hljs-keyword">await</span> <span class="hljs-title function_">fetch</span>(<span class="hljs-string">&quot;https://example.com/api&quot;</span>);
+
+<span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(response.<span class="hljs-property">ok</span>);     <span class="hljs-comment">// true if 200-299</span>
+<span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(response.<span class="hljs-property">status</span>); <span class="hljs-comment">// 200, 404, 500, etc.</span>
+
+<span class="hljs-keyword">const</span> data = <span class="hljs-keyword">await</span> response.<span class="hljs-title function_">json</span>(); <span class="hljs-comment">// parses JSON body → JS object</span>
+</div></code></pre>
+<p>Two awaits — one for the HTTP response arriving, one for the body being read.</p>
+<hr>
+<h2 id="3-sending-a-post-request-the-ai-call-shape">3. Sending a POST request (the AI call shape)</h2>
+<p>See <code>day06/02-fetch-post.js</code></p>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> response = <span class="hljs-keyword">await</span> <span class="hljs-title function_">fetch</span>(<span class="hljs-variable constant_">ENDPOINT</span>, {
+  <span class="hljs-attr">method</span>: <span class="hljs-string">&quot;POST&quot;</span>,
+  <span class="hljs-attr">headers</span>: {
+    <span class="hljs-string">&quot;Content-Type&quot;</span>: <span class="hljs-string">&quot;application/json&quot;</span>,
+    <span class="hljs-title class_">Authorization</span>: <span class="hljs-string">`Bearer <span class="hljs-subst">${API_KEY}</span>`</span>
+  },
+  <span class="hljs-attr">body</span>: <span class="hljs-title class_">JSON</span>.<span class="hljs-title function_">stringify</span>({ model, input, max_output_tokens })
+});
+
+<span class="hljs-keyword">const</span> data = <span class="hljs-keyword">await</span> response.<span class="hljs-title function_">json</span>();
+
+<span class="hljs-keyword">if</span> (!response.<span class="hljs-property">ok</span> || data.<span class="hljs-property">error</span>) {
+  <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">Error</span>(data?.<span class="hljs-property">error</span>?.<span class="hljs-property">message</span> || <span class="hljs-string">`API failed (<span class="hljs-subst">${response.status}</span>)`</span>);
+}
+</div></code></pre>
+<p><strong>Why check both <code>!response.ok</code> AND <code>data.error</code>?</strong>
+Some API providers return HTTP 200 but put an error object in the JSON body. Checking both catches everything.</p>
+<hr>
+<h2 id="4-the-request-shape">4. The request shape</h2>
+<p>What you send to the Responses API:</p>
+<pre class="hljs"><code><div>{
+  <span class="hljs-attr">model</span>: <span class="hljs-string">&quot;gpt-4o&quot;</span>,                        <span class="hljs-comment">// which model to use</span>
+  <span class="hljs-attr">input</span>: [                                <span class="hljs-comment">// conversation history</span>
+    { <span class="hljs-attr">role</span>: <span class="hljs-string">&quot;user&quot;</span>, <span class="hljs-attr">content</span>: <span class="hljs-string">&quot;Hello&quot;</span> }
+  ],
+  <span class="hljs-attr">max_output_tokens</span>: <span class="hljs-number">1000</span>,               <span class="hljs-comment">// cap on reply length</span>
+  <span class="hljs-attr">tools</span>: [ ... ]                         <span class="hljs-comment">// optional: functions the model can call</span>
+}
+</div></code></pre>
+<p><code>input</code> is an array of messages — each has a <code>role</code> (<code>&quot;user&quot;</code> or <code>&quot;assistant&quot;</code>) and <code>content</code> (the text).</p>
+<hr>
+<h2 id="5-the-response-shape">5. The response shape</h2>
+<p>See <code>day06/03-response-shape.js</code></p>
+<p>The API can reply in two formats:</p>
+<p><strong>Format A — shorthand (simple text reply):</strong></p>
+<pre class="hljs"><code><div>{
+  <span class="hljs-attr">output_text</span>: <span class="hljs-string">&quot;Hello! How can I help?&quot;</span>,
+  <span class="hljs-attr">usage</span>: { <span class="hljs-attr">input_tokens</span>: <span class="hljs-number">10</span>, <span class="hljs-attr">output_tokens</span>: <span class="hljs-number">8</span> }
+}
+</div></code></pre>
+<p><strong>Format B — nested (tool calls or structured output):</strong></p>
+<pre class="hljs"><code><div>{
+  <span class="hljs-attr">output</span>: [
+    {
+      <span class="hljs-attr">type</span>: <span class="hljs-string">&quot;message&quot;</span>,
+      <span class="hljs-attr">content</span>: [
+        { <span class="hljs-attr">type</span>: <span class="hljs-string">&quot;output_text&quot;</span>, <span class="hljs-attr">text</span>: <span class="hljs-string">&quot;Hello! How can I help?&quot;</span> }
+      ]
+    }
+  ],
+  <span class="hljs-attr">usage</span>: { <span class="hljs-attr">input_tokens</span>: <span class="hljs-number">10</span>, <span class="hljs-attr">output_tokens</span>: <span class="hljs-number">8</span> }
+}
+</div></code></pre>
+<p><strong>Format C — tool call (no text):</strong></p>
+<pre class="hljs"><code><div>{
+  <span class="hljs-attr">output</span>: [
+    {
+      <span class="hljs-attr">type</span>: <span class="hljs-string">&quot;function_call&quot;</span>,
+      <span class="hljs-attr">name</span>: <span class="hljs-string">&quot;readFile&quot;</span>,
+      <span class="hljs-attr">arguments</span>: <span class="hljs-string">&#x27;{&quot;path&quot;: &quot;notes.txt&quot;}&#x27;</span>,  <span class="hljs-comment">// ← a JSON STRING</span>
+      <span class="hljs-attr">call_id</span>: <span class="hljs-string">&quot;call_abc123&quot;</span>
+    }
+  ]
+}
+</div></code></pre>
+<p>Important: <code>arguments</code> arrives as a <strong>string</strong>. You must <code>JSON.parse()</code> it to use it as an object. This is why <code>agent.js</code> always does <code>JSON.parse(toolCall.arguments)</code>.</p>
+<hr>
+<h2 id="6-the-extracttext-helper">6. The <code>extractText</code> helper</h2>
+<p>This function handles both Format A and B:</p>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> <span class="hljs-title function_">extractText</span> = (<span class="hljs-params">data</span>) =&gt; {
+  <span class="hljs-keyword">if</span> (<span class="hljs-keyword">typeof</span> data?.<span class="hljs-property">output_text</span> === <span class="hljs-string">&quot;string&quot;</span>) {
+    <span class="hljs-keyword">return</span> data.<span class="hljs-property">output_text</span>.<span class="hljs-title function_">trim</span>();          <span class="hljs-comment">// Format A</span>
+  }
+  <span class="hljs-keyword">const</span> message = data?.<span class="hljs-property">output</span>?.<span class="hljs-title function_">find</span>(<span class="hljs-function"><span class="hljs-params">o</span> =&gt;</span> o?.<span class="hljs-property">type</span> === <span class="hljs-string">&quot;message&quot;</span>);
+  <span class="hljs-keyword">const</span> part = message?.<span class="hljs-property">content</span>?.<span class="hljs-title function_">find</span>(<span class="hljs-function"><span class="hljs-params">c</span> =&gt;</span> c?.<span class="hljs-property">type</span> === <span class="hljs-string">&quot;output_text&quot;</span>);
+  <span class="hljs-keyword">return</span> part?.<span class="hljs-property">text</span>?.<span class="hljs-title function_">trim</span>() ?? <span class="hljs-string">&quot;&quot;</span>;           <span class="hljs-comment">// Format B, or &quot;&quot; if none</span>
+};
+</div></code></pre>
+<hr>
+<h2 id="7-reading-the-real-aijs-line-by-line">7. Reading the real <code>ai.js</code> line by line</h2>
+<p>See <code>day06/04-ai-walkthrough.js</code> — it's the real <code>01_03_mcp_core/src/ai.js</code> with every line annotated.</p>
+<p>The real file is at: <code>C:\VSCODE\4th-devs_weeks\week1-3\01_03_mcp_core\src\ai.js</code></p>
+<p>Key things to notice:</p>
+<ul>
+<li><code>...EXTRA_API_HEADERS</code> — spreads in any provider-specific headers (e.g. OpenRouter needs an extra one)</li>
+<li><code>{ model, input, max_output_tokens }</code> in <code>JSON.stringify(...)</code> — shorthand: same as writing <code>{ model: model, input: input, ... }</code></li>
+<li>The function returns a plain <strong>string</strong> — the caller gets text, not a raw API response object</li>
+</ul>
+<p>The <code>upload_mcp</code> version (<code>ai.js</code> at <code>01_03_upload_mcp/src/ai.js</code>) is more advanced — it returns the full <code>data</code> object (not just text) and also exports <code>extractToolCalls</code> and <code>extractText</code> separately, because the agent loop needs to inspect tool calls directly.</p>
+<hr>
+<h2 id="8-syntax-notes">8. Syntax notes</h2>
+<p><strong>Template literal in a header:</strong></p>
+<pre class="hljs"><code><div><span class="hljs-title class_">Authorization</span>: <span class="hljs-string">`Bearer <span class="hljs-subst">${API_KEY}</span>`</span>
+<span class="hljs-comment">// Result: &quot;Bearer sk-abc123...&quot;</span>
+<span class="hljs-comment">// The backtick string lets you embed variables with ${}</span>
+</div></code></pre>
+<p><strong>Shorthand property names:</strong></p>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> model = <span class="hljs-string">&quot;gpt-4o&quot;</span>;
+<span class="hljs-keyword">const</span> input = [...];
+
+<span class="hljs-comment">// These two are identical:</span>
+<span class="hljs-title class_">JSON</span>.<span class="hljs-title function_">stringify</span>({ <span class="hljs-attr">model</span>: model, <span class="hljs-attr">input</span>: input })
+<span class="hljs-title class_">JSON</span>.<span class="hljs-title function_">stringify</span>({ model, input })              <span class="hljs-comment">// shorthand</span>
+</div></code></pre>
+<p><strong><code>response.ok</code> vs <code>response.status</code>:</strong></p>
+<pre class="hljs"><code><div>response.<span class="hljs-property">ok</span>     <span class="hljs-comment">// boolean: true for 200-299, false otherwise</span>
+response.<span class="hljs-property">status</span> <span class="hljs-comment">// number: the actual code (200, 401, 429, 500, ...)</span>
+</div></code></pre>
+<hr>
+<h2 id="9-exercises">9. Exercises</h2>
+<p><strong>Exercise 1</strong> — Run <code>day06/01-fetch-basics.js</code>. What does <code>response.ok</code> print? What is <code>data.url</code>?</p>
+<p><strong>Exercise 2</strong> — Run <code>day06/02-fetch-post.js</code>. Look at what httpbin.org echoes back. Find <code>data.json.input</code> in the output. What type is it?</p>
+<p><strong>Exercise 3</strong> — In <code>day06/03-response-shape.js</code>, add a fourth mock response object:</p>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> responseBoth = {
+  <span class="hljs-attr">output_text</span>: <span class="hljs-string">&quot;Short answer&quot;</span>,
+  <span class="hljs-attr">output</span>: [ { <span class="hljs-attr">type</span>: <span class="hljs-string">&quot;message&quot;</span>, <span class="hljs-attr">content</span>: [ { <span class="hljs-attr">type</span>: <span class="hljs-string">&quot;output_text&quot;</span>, <span class="hljs-attr">text</span>: <span class="hljs-string">&quot;Long answer&quot;</span> } ] } ]
+};
+</div></code></pre>
+<p>What does <code>extractText(responseBoth)</code> return? Why? (Hint: look at the <code>if</code> order.)</p>
+<p><strong>Exercise 4</strong> — Write a small function <code>extractToolCalls(data)</code> that returns an array of all items in <code>data.output</code> where <code>type === &quot;function_call&quot;</code>. Test it against <code>responseToolCall</code> from the file. (Hint: use <code>.filter()</code>.)</p>
+<hr>
+<h2 id="10-solutions">10. Solutions</h2>
+<p><strong>Exercise 1:</strong> <code>response.ok</code> prints <code>true</code>. <code>data.url</code> is <code>&quot;https://httpbin.org/get&quot;</code> — the URL you requested.</p>
+<p><strong>Exercise 2:</strong> <code>data.json.input</code> is an <strong>array</strong> (of message objects). You sent an array; httpbin echoed it back.</p>
+<p><strong>Exercise 3:</strong> <code>extractText(responseBoth)</code> returns <code>&quot;Short answer&quot;</code>. The function checks <code>output_text</code> first — if it exists, it returns immediately without looking at <code>output</code>.</p>
+<p><strong>Exercise 4:</strong></p>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> <span class="hljs-title function_">extractToolCalls</span> = (<span class="hljs-params">data</span>) =&gt;
+  (data.<span class="hljs-property">output</span> ?? []).<span class="hljs-title function_">filter</span>(<span class="hljs-function"><span class="hljs-params">item</span> =&gt;</span> item.<span class="hljs-property">type</span> === <span class="hljs-string">&quot;function_call&quot;</span>);
+
+<span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(<span class="hljs-title function_">extractToolCalls</span>(responseToolCall));
+<span class="hljs-comment">// [ { type: &quot;function_call&quot;, name: &quot;readFile&quot;, arguments: &#x27;...&#x27;, call_id: &quot;...&quot; } ]</span>
+</div></code></pre>
+<p>This is exactly the function exported from <code>01_03_upload_mcp/src/ai.js</code>.</p>
+<hr>
+<h2 id="11-recap">11. Recap</h2>
+<ul>
+<li><code>fetch()</code> sends HTTP requests. Two awaits: one for headers, one for the body.</li>
+<li><code>response.ok</code> is a quick boolean check. Always also check <code>data.error</code> for API-level errors.</li>
+<li>The Responses API request needs: <code>model</code>, <code>input</code> (array of messages), and optionally <code>tools</code> and <code>max_output_tokens</code>.</li>
+<li>The response gives you text in <code>output_text</code> (shorthand) or <code>output[].content[].text</code> (nested).</li>
+<li>Tool call <code>arguments</code> arrive as a JSON <strong>string</strong> — always <code>JSON.parse()</code> them.</li>
+<li><code>ai.js</code> is a thin wrapper: it takes a few params, calls the API, returns either plain text or the full response object.</li>
+</ul>
+<hr>
+<h2 id="12-qa">12. Q&amp;A</h2>
+<p><em>(Questions from this lesson will be added here.)</em></p>
+
+</body>
+</html>

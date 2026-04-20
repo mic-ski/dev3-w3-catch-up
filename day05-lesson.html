@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>day05-lesson.md</title>
+<meta http-equiv="Content-type" content="text/html;charset=UTF-8">
+
+<style>
+/* Tomorrow Theme */
+/* http://jmblog.github.com/color-themes-for-google-code-highlightjs */
+/* Original theme - https://github.com/chriskempson/tomorrow-theme */
+
+/* Tomorrow Comment */
+.hljs-comment,
+.hljs-quote {
+	color: #8e908c;
+}
+
+/* Tomorrow Red */
+.hljs-variable,
+.hljs-template-variable,
+.hljs-tag,
+.hljs-name,
+.hljs-selector-id,
+.hljs-selector-class,
+.hljs-regexp,
+.hljs-deletion {
+	color: #c82829;
+}
+
+/* Tomorrow Orange */
+.hljs-number,
+.hljs-built_in,
+.hljs-builtin-name,
+.hljs-literal,
+.hljs-type,
+.hljs-params,
+.hljs-meta,
+.hljs-link {
+	color: #f5871f;
+}
+
+/* Tomorrow Yellow */
+.hljs-attribute {
+	color: #eab700;
+}
+
+/* Tomorrow Green */
+.hljs-string,
+.hljs-symbol,
+.hljs-bullet,
+.hljs-addition {
+	color: #718c00;
+}
+
+/* Tomorrow Blue */
+.hljs-title,
+.hljs-section {
+	color: #4271ae;
+}
+
+/* Tomorrow Purple */
+.hljs-keyword,
+.hljs-selector-tag {
+	color: #8959a8;
+}
+
+.hljs {
+	display: block;
+	overflow-x: auto;
+	color: #4d4d4c;
+	padding: 0.5em;
+}
+
+.hljs-emphasis {
+	font-style: italic;
+}
+
+.hljs-strong {
+	font-weight: bold;
+}
+</style>
+<link rel="stylesheet" href="file://C:\VSCODE\node-crash-course\dark-theme.css" type="text/css">
+<script src="https://unpkg.com/mermaid/dist/mermaid.min.js"></script>
+</head>
+<body>
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: document.body.classList.contains('vscode-dark') || document.body.classList.contains('vscode-high-contrast')
+          ? 'dark'
+          : 'default'
+    });
+  </script>
+<h1 id="day-5--data-structures-set-map-buffer-and-regex">Day 5 — Data structures: Set, Map, Buffer, and regex</h1>
+<p><strong>Goal:</strong> Understand the four data tools that appear in <code>config.js</code>, <code>translator.js</code>, and <code>resolver.js</code> — so you can read those files without getting stuck.</p>
+<p><strong>Connects to real code:</strong></p>
+<ul>
+<li><code>Set</code> → <code>config.js</code> (validating provider names), <code>translator.js</code> (preventing double-processing)</li>
+<li><code>Buffer</code> + <code>.toString(&quot;base64&quot;)</code> → <code>resolver.js</code> (<code>readAsBase64</code>)</li>
+<li>Regex + <code>matchAll</code> → <code>resolver.js</code> (<code>FILE_REF_PATTERN</code>, <code>resolveInString</code>)</li>
+</ul>
+<hr>
+<h2 id="1-set">1. Set</h2>
+<p>A <code>Set</code> stores <strong>unique values</strong>. Adding a duplicate is silently ignored.</p>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> colors = <span class="hljs-keyword">new</span> <span class="hljs-title class_">Set</span>();
+colors.<span class="hljs-title function_">add</span>(<span class="hljs-string">&quot;red&quot;</span>);
+colors.<span class="hljs-title function_">add</span>(<span class="hljs-string">&quot;blue&quot;</span>);
+colors.<span class="hljs-title function_">add</span>(<span class="hljs-string">&quot;red&quot;</span>);   <span class="hljs-comment">// duplicate — ignored</span>
+
+colors.<span class="hljs-title function_">has</span>(<span class="hljs-string">&quot;red&quot;</span>);   <span class="hljs-comment">// true</span>
+colors.<span class="hljs-title function_">has</span>(<span class="hljs-string">&quot;green&quot;</span>); <span class="hljs-comment">// false</span>
+colors.<span class="hljs-property">size</span>;         <span class="hljs-comment">// 2</span>
+colors.<span class="hljs-title function_">delete</span>(<span class="hljs-string">&quot;blue&quot;</span>);
+</div></code></pre>
+<p><strong>Real use in <code>config.js</code>:</strong></p>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> <span class="hljs-variable constant_">VALID_PROVIDERS</span> = <span class="hljs-keyword">new</span> <span class="hljs-title class_">Set</span>([<span class="hljs-string">&quot;openai&quot;</span>, <span class="hljs-string">&quot;openrouter&quot;</span>]);
+
+<span class="hljs-keyword">if</span> (!<span class="hljs-variable constant_">VALID_PROVIDERS</span>.<span class="hljs-title function_">has</span>(requestedProvider)) {
+  <span class="hljs-keyword">throw</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">Error</span>(<span class="hljs-string">`Unknown provider: <span class="hljs-subst">${requestedProvider}</span>`</span>);
+}
+</div></code></pre>
+<p>The Set is used as an <strong>efficient membership check</strong> — &quot;is this value in the allowed list?&quot;<br>
+You could do the same with an array and <code>.includes()</code>, but <code>.has()</code> is faster and the intent is clearer.</p>
+<p><strong>Real use in <code>translator.js</code>:</strong></p>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> inProgress = <span class="hljs-keyword">new</span> <span class="hljs-title class_">Set</span>();
+<span class="hljs-keyword">const</span> loggedSkipped = <span class="hljs-keyword">new</span> <span class="hljs-title class_">Set</span>();
+
+<span class="hljs-keyword">if</span> (inProgress.<span class="hljs-title function_">has</span>(filename)) {
+  <span class="hljs-keyword">if</span> (!loggedSkipped.<span class="hljs-title function_">has</span>(filename)) {
+    <span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(<span class="hljs-string">`Skipping <span class="hljs-subst">${filename}</span>`</span>);
+    loggedSkipped.<span class="hljs-title function_">add</span>(filename);
+  }
+  <span class="hljs-keyword">return</span>;
+}
+inProgress.<span class="hljs-title function_">add</span>(filename);
+</div></code></pre>
+<p>Two Sets acting as <strong>locks</strong> — one to track what's being processed, one to avoid logging the same skip message repeatedly.</p>
+<p>See: <code>day05/01-set.js</code>, <code>day05/02-set-in-progress.js</code></p>
+<hr>
+<h2 id="2-map">2. Map</h2>
+<p>A <code>Map</code> is a key/value store like a plain object, but <strong>keys can be any type</strong> (not just strings).</p>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> scores = <span class="hljs-keyword">new</span> <span class="hljs-title class_">Map</span>();
+scores.<span class="hljs-title function_">set</span>(<span class="hljs-string">&quot;Alice&quot;</span>, <span class="hljs-number">95</span>);
+scores.<span class="hljs-title function_">get</span>(<span class="hljs-string">&quot;Alice&quot;</span>);  <span class="hljs-comment">// 95</span>
+scores.<span class="hljs-title function_">has</span>(<span class="hljs-string">&quot;Alice&quot;</span>);  <span class="hljs-comment">// true</span>
+scores.<span class="hljs-title function_">delete</span>(<span class="hljs-string">&quot;Alice&quot;</span>);
+</div></code></pre>
+<p>Less common in week1-3 than <code>Set</code>, but worth knowing when you see it. Use a plain object when keys are fixed known strings; use <code>Map</code> when keys are dynamic or non-string.</p>
+<p>See: <code>day05/06-map.js</code></p>
+<hr>
+<h2 id="3-buffer-and-base64">3. Buffer and base64</h2>
+<p>A <strong>Buffer</strong> holds raw bytes — binary data. <code>fs/promises</code>'s <code>readFile()</code> returns one.</p>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> buffer = <span class="hljs-keyword">await</span> <span class="hljs-title function_">readFile</span>(fullPath); <span class="hljs-comment">// Buffer, not a string</span>
+<span class="hljs-keyword">return</span> buffer.<span class="hljs-title function_">toString</span>(<span class="hljs-string">&quot;base64&quot;</span>);        <span class="hljs-comment">// converts bytes → base64 string</span>
+</div></code></pre>
+<p><strong>Why base64?</strong> Binary files (images, PDFs) contain bytes that can't be put directly in a JSON string. Base64 encodes those bytes as printable ASCII characters, so you can embed them in JSON and send them to an API.</p>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> buf = <span class="hljs-title class_">Buffer</span>.<span class="hljs-title function_">from</span>(<span class="hljs-string">&quot;Hello!&quot;</span>);
+buf.<span class="hljs-title function_">toString</span>();         <span class="hljs-comment">// &quot;Hello!&quot;</span>
+buf.<span class="hljs-title function_">toString</span>(<span class="hljs-string">&quot;base64&quot;</span>); <span class="hljs-comment">// &quot;SGVsbG8h&quot;</span>
+</div></code></pre>
+<p><strong>Real code from <code>resolver.js</code>:</strong></p>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> <span class="hljs-title function_">readAsBase64</span> = <span class="hljs-keyword">async</span> (<span class="hljs-params">workspaceRoot, relativePath</span>) =&gt; {
+  <span class="hljs-keyword">const</span> fullPath = <span class="hljs-title function_">join</span>(workspaceRoot, relativePath);
+  <span class="hljs-keyword">const</span> buffer = <span class="hljs-keyword">await</span> <span class="hljs-title function_">readFile</span>(fullPath);  <span class="hljs-comment">// Buffer</span>
+  <span class="hljs-keyword">return</span> buffer.<span class="hljs-title function_">toString</span>(<span class="hljs-string">&quot;base64&quot;</span>);         <span class="hljs-comment">// string</span>
+};
+</div></code></pre>
+<p>See: <code>day05/03-buffer-base64.js</code></p>
+<hr>
+<h2 id="4-regex-basics">4. Regex basics</h2>
+<p>A regex is a <strong>search pattern</strong> written between <code>/</code> slashes.</p>
+<pre class="hljs"><code><div>/pattern/flags
+</div></code></pre>
+<h3 id="match--find-the-first-match"><code>.match()</code> — find the first match</h3>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> str = <span class="hljs-string">&quot;My name is Alice and her name is Bob&quot;</span>;
+
+<span class="hljs-keyword">const</span> result = str.<span class="hljs-title function_">match</span>(<span class="hljs-regexp">/name is (\w+)/</span>);
+result[<span class="hljs-number">0</span>]; <span class="hljs-comment">// &quot;name is Alice&quot;  ← full match</span>
+result[<span class="hljs-number">1</span>]; <span class="hljs-comment">// &quot;Alice&quot;          ← capture group 1</span>
+</div></code></pre>
+<p><code>(\w+)</code> is a <strong>capture group</strong> — the parentheses grab a sub-part of the match.<br>
+<code>\w</code> matches any word character (letters, digits, underscore).</p>
+<h3 id="matchall-with-g-flag--find-all-matches-with-capture-groups"><code>.matchAll()</code> with <code>g</code> flag — find ALL matches with capture groups</h3>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> all = [...str.<span class="hljs-title function_">matchAll</span>(<span class="hljs-regexp">/name is (\w+)/g</span>)];
+all[<span class="hljs-number">0</span>][<span class="hljs-number">1</span>]; <span class="hljs-comment">// &quot;Alice&quot;</span>
+all[<span class="hljs-number">1</span>][<span class="hljs-number">1</span>]; <span class="hljs-comment">// &quot;Bob&quot;</span>
+</div></code></pre>
+<ul>
+<li>The <code>g</code> flag means &quot;global&quot; — find all matches, not just the first</li>
+<li><code>matchAll</code> returns an iterator, so spread it with <code>[...]</code> to get an array</li>
+<li>Each item is like: <code>[fullMatch, group1, group2, ..., index, input]</code></li>
+</ul>
+<p>See: <code>day05/04-regex-basics.js</code></p>
+<hr>
+<h2 id="5-the-real-file_ref_pattern">5. The real FILE_REF_PATTERN</h2>
+<p>From <code>resolver.js</code>:</p>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> <span class="hljs-variable constant_">FILE_REF_PATTERN</span> = <span class="hljs-regexp">/\{\{file:([^}]+)\}\}/g</span>;
+</div></code></pre>
+<p>Breaking it down piece by piece:</p>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>\{\{</code></td>
+<td>literal <code>{{</code> (braces must be escaped with <code>\</code>)</td>
+</tr>
+<tr>
+<td><code>file:</code></td>
+<td>literal text &quot;file:&quot;</td>
+</tr>
+<tr>
+<td><code>([^}]+)</code></td>
+<td>capture group: one or more chars that are <strong>not</strong> <code>}</code></td>
+</tr>
+<tr>
+<td><code>\}\}</code></td>
+<td>literal <code>}}</code></td>
+</tr>
+<tr>
+<td><code>g</code></td>
+<td>find all matches</td>
+</tr>
+</tbody>
+</table>
+<p><strong>What it matches:</strong> <code>{{file:docs/readme.md}}</code><br>
+<strong>What it captures:</strong> <code>docs/readme.md</code></p>
+<p><strong>Real usage:</strong></p>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> <span class="hljs-title function_">resolveInString</span> = <span class="hljs-keyword">async</span> (<span class="hljs-params">str, workspaceRoot</span>) =&gt; {
+  <span class="hljs-keyword">const</span> matches = [...str.<span class="hljs-title function_">matchAll</span>(<span class="hljs-variable constant_">FILE_REF_PATTERN</span>)];
+  <span class="hljs-keyword">if</span> (matches.<span class="hljs-property">length</span> === <span class="hljs-number">0</span>) <span class="hljs-keyword">return</span> str;
+
+  <span class="hljs-keyword">let</span> result = str;
+  <span class="hljs-keyword">for</span> (<span class="hljs-keyword">const</span> match <span class="hljs-keyword">of</span> matches) {
+    <span class="hljs-keyword">const</span> [placeholder, filePath] = match;
+    <span class="hljs-keyword">const</span> base64 = <span class="hljs-keyword">await</span> <span class="hljs-title function_">readAsBase64</span>(workspaceRoot, filePath);
+    result = result.<span class="hljs-title function_">replace</span>(placeholder, base64);
+  }
+  <span class="hljs-keyword">return</span> result;
+};
+</div></code></pre>
+<p><strong>Walk-through:</strong></p>
+<ol>
+<li><code>matchAll</code> finds every <code>{{file:...}}</code> in the string</li>
+<li>For each one, <code>match[0]</code> = the full placeholder, <code>match[1]</code> = the file path</li>
+<li>Read the file → convert to base64 → replace the placeholder with the base64 string</li>
+</ol>
+<p>See: <code>day05/05-file-ref-pattern.js</code></p>
+<hr>
+<h2 id="syntax-notes">Syntax notes</h2>
+<ul>
+<li><code>new Set()</code> / <code>new Map()</code> — the <code>new</code> keyword creates an instance</li>
+<li><code>[...iterator]</code> — spread syntax turns any iterable (Set, Map, matchAll result) into an array</li>
+<li><code>[^}]</code> in regex — the <code>^</code> inside <code>[]</code> means &quot;NOT these characters&quot;</li>
+<li><code>buffer.toString(&quot;base64&quot;)</code> — the string <code>&quot;base64&quot;</code> is the encoding name; <code>&quot;utf8&quot;</code> is the default</li>
+</ul>
+<hr>
+<h2 id="exercises">Exercises</h2>
+<p><strong>Exercise 1 — Set membership check</strong><br>
+Create a <code>Set</code> of allowed file extensions: <code>[&quot;jpg&quot;, &quot;png&quot;, &quot;gif&quot;]</code>.<br>
+Write a function <code>isImageFile(filename)</code> that returns <code>true</code> if the file's extension is in the set.<br>
+Test with <code>&quot;photo.jpg&quot;</code> (true) and <code>&quot;doc.pdf&quot;</code> (false).<br>
+Hint: <code>filename.split(&quot;.&quot;).pop()</code> gets the extension.</p>
+<p><strong>Exercise 2 — Buffer round-trip</strong><br>
+Create a Buffer from the string <code>&quot;Day 5 rocks&quot;</code>.<br>
+Print the base64 version.<br>
+Then decode it back to a plain string and print that.</p>
+<p><strong>Exercise 3 — Regex capture groups</strong><br>
+Given this string:</p>
+<pre class="hljs"><code><div>&quot;user: Alice, age: 30, user: Bob, age: 25&quot;
+</div></code></pre>
+<p>Use <code>matchAll</code> with a regex to extract all names (the words after <code>&quot;user: &quot;</code>).<br>
+Print each name on its own line.</p>
+<p><strong>Exercise 4 — Simulate FILE_REF_PATTERN</strong><br>
+Given this input string:</p>
+<pre class="hljs"><code><div>&quot;Load {{file:a.txt}} and also {{file:b/c.txt}}&quot;
+</div></code></pre>
+<p>Use <code>FILE_REF_PATTERN</code> and <code>matchAll</code> to print each file path found.<br>
+(Don't actually read files — just log the paths.)</p>
+<hr>
+<h2 id="solutions">Solutions</h2>
+<p><strong>Exercise 1</strong></p>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> <span class="hljs-variable constant_">IMAGE_EXTENSIONS</span> = <span class="hljs-keyword">new</span> <span class="hljs-title class_">Set</span>([<span class="hljs-string">&quot;jpg&quot;</span>, <span class="hljs-string">&quot;png&quot;</span>, <span class="hljs-string">&quot;gif&quot;</span>]);
+
+<span class="hljs-keyword">function</span> <span class="hljs-title function_">isImageFile</span>(<span class="hljs-params">filename</span>) {
+  <span class="hljs-keyword">const</span> ext = filename.<span class="hljs-title function_">split</span>(<span class="hljs-string">&quot;.&quot;</span>).<span class="hljs-title function_">pop</span>();
+  <span class="hljs-keyword">return</span> <span class="hljs-variable constant_">IMAGE_EXTENSIONS</span>.<span class="hljs-title function_">has</span>(ext);
+}
+
+<span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(<span class="hljs-title function_">isImageFile</span>(<span class="hljs-string">&quot;photo.jpg&quot;</span>)); <span class="hljs-comment">// true</span>
+<span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(<span class="hljs-title function_">isImageFile</span>(<span class="hljs-string">&quot;doc.pdf&quot;</span>));   <span class="hljs-comment">// false</span>
+</div></code></pre>
+<p><strong>Exercise 2</strong></p>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> buf = <span class="hljs-title class_">Buffer</span>.<span class="hljs-title function_">from</span>(<span class="hljs-string">&quot;Day 5 rocks&quot;</span>);
+<span class="hljs-keyword">const</span> encoded = buf.<span class="hljs-title function_">toString</span>(<span class="hljs-string">&quot;base64&quot;</span>);
+<span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(encoded);                              <span class="hljs-comment">// &quot;RGF5IDUgcm9ja3M=&quot;</span>
+<span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(<span class="hljs-title class_">Buffer</span>.<span class="hljs-title function_">from</span>(encoded, <span class="hljs-string">&quot;base64&quot;</span>).<span class="hljs-title function_">toString</span>()); <span class="hljs-comment">// &quot;Day 5 rocks&quot;</span>
+</div></code></pre>
+<p><strong>Exercise 3</strong></p>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> str = <span class="hljs-string">&quot;user: Alice, age: 30, user: Bob, age: 25&quot;</span>;
+<span class="hljs-keyword">const</span> matches = [...str.<span class="hljs-title function_">matchAll</span>(<span class="hljs-regexp">/user: (\w+)/g</span>)];
+<span class="hljs-keyword">for</span> (<span class="hljs-keyword">const</span> match <span class="hljs-keyword">of</span> matches) {
+  <span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(match[<span class="hljs-number">1</span>]); <span class="hljs-comment">// &quot;Alice&quot;, then &quot;Bob&quot;</span>
+}
+</div></code></pre>
+<p><strong>Exercise 4</strong></p>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> <span class="hljs-variable constant_">FILE_REF_PATTERN</span> = <span class="hljs-regexp">/\{\{file:([^}]+)\}\}/g</span>;
+<span class="hljs-keyword">const</span> input = <span class="hljs-string">&quot;Load {{file:a.txt}} and also {{file:b/c.txt}}&quot;</span>;
+<span class="hljs-keyword">const</span> matches = [...input.<span class="hljs-title function_">matchAll</span>(<span class="hljs-variable constant_">FILE_REF_PATTERN</span>)];
+<span class="hljs-keyword">for</span> (<span class="hljs-keyword">const</span> match <span class="hljs-keyword">of</span> matches) {
+  <span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(match[<span class="hljs-number">1</span>]); <span class="hljs-comment">// &quot;a.txt&quot;, then &quot;b/c.txt&quot;</span>
+}
+</div></code></pre>
+<hr>
+<h2 id="recap">Recap</h2>
+<table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>What it does</th>
+<th>Real use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Set</code></td>
+<td>Unique values, fast <code>.has()</code></td>
+<td>Valid provider list, in-progress lock</td>
+</tr>
+<tr>
+<td><code>Map</code></td>
+<td>Key/value, any key type</td>
+<td>Less common, but you'll see it</td>
+</tr>
+<tr>
+<td><code>Buffer</code></td>
+<td>Raw binary bytes</td>
+<td>Reading files before base64-encoding</td>
+</tr>
+<tr>
+<td><code>.toString(&quot;base64&quot;)</code></td>
+<td>Converts bytes to ASCII-safe string</td>
+<td>Embedding files in JSON API calls</td>
+</tr>
+<tr>
+<td>Regex <code>/pattern/g</code></td>
+<td>Search pattern in a string</td>
+<td><code>FILE_REF_PATTERN</code> in resolver.js</td>
+</tr>
+<tr>
+<td><code>.matchAll()</code></td>
+<td>All matches with capture groups</td>
+<td>Extracting file paths from tool args</td>
+</tr>
+</tbody>
+</table>
+<p>After today you can read <code>resolver.js</code> in full — it's the most &quot;dense&quot; file in the codebase and it uses almost everything from Days 2–5.</p>
+<hr>
+<h2 id="qa">Q&amp;A</h2>
+<p><em>(Questions from this lesson will be added here.)</em></p>
+
+</body>
+</html>

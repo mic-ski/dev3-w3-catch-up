@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>day04-lesson.md</title>
+<meta http-equiv="Content-type" content="text/html;charset=UTF-8">
+
+<style>
+/* Tomorrow Theme */
+/* http://jmblog.github.com/color-themes-for-google-code-highlightjs */
+/* Original theme - https://github.com/chriskempson/tomorrow-theme */
+
+/* Tomorrow Comment */
+.hljs-comment,
+.hljs-quote {
+	color: #8e908c;
+}
+
+/* Tomorrow Red */
+.hljs-variable,
+.hljs-template-variable,
+.hljs-tag,
+.hljs-name,
+.hljs-selector-id,
+.hljs-selector-class,
+.hljs-regexp,
+.hljs-deletion {
+	color: #c82829;
+}
+
+/* Tomorrow Orange */
+.hljs-number,
+.hljs-built_in,
+.hljs-builtin-name,
+.hljs-literal,
+.hljs-type,
+.hljs-params,
+.hljs-meta,
+.hljs-link {
+	color: #f5871f;
+}
+
+/* Tomorrow Yellow */
+.hljs-attribute {
+	color: #eab700;
+}
+
+/* Tomorrow Green */
+.hljs-string,
+.hljs-symbol,
+.hljs-bullet,
+.hljs-addition {
+	color: #718c00;
+}
+
+/* Tomorrow Blue */
+.hljs-title,
+.hljs-section {
+	color: #4271ae;
+}
+
+/* Tomorrow Purple */
+.hljs-keyword,
+.hljs-selector-tag {
+	color: #8959a8;
+}
+
+.hljs {
+	display: block;
+	overflow-x: auto;
+	color: #4d4d4c;
+	padding: 0.5em;
+}
+
+.hljs-emphasis {
+	font-style: italic;
+}
+
+.hljs-strong {
+	font-weight: bold;
+}
+</style>
+<link rel="stylesheet" href="file://C:\VSCODE\node-crash-course\dark-theme.css" type="text/css">
+<script src="https://unpkg.com/mermaid/dist/mermaid.min.js"></script>
+</head>
+<body>
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: document.body.classList.contains('vscode-dark') || document.body.classList.contains('vscode-high-contrast')
+          ? 'dark'
+          : 'default'
+    });
+  </script>
+<h1 id="day-4--es-module-paths-and-useful-nodejs-features">Day 4 — ES Module paths and useful Node.js features</h1>
+<p><strong>Day goal:</strong> Understand the four small patterns that appear near the top of almost every file in week1-3 — how the file knows its own path, how to build paths from it, how to run code on a timer, and how to clean up before the process exits.</p>
+<p><strong>Connects to the real code:</strong></p>
+<ul>
+<li><code>import.meta.url</code> + <code>fileURLToPath</code> + <code>dirname</code> → <code>01_03_mcp_core/src/client.js</code> line 24, <code>01_03_mcp_translator/src/mcp/client.js</code> lines 9–11</li>
+<li><code>setInterval</code> → <code>01_03_mcp_translator/src/translator.js</code> — the polling loop at the bottom</li>
+<li><code>process.on(&quot;SIGINT&quot;)</code> / <code>process.on(&quot;SIGTERM&quot;)</code> → shutdown handlers in server and client scripts</li>
+</ul>
+<hr>
+<h2 id="1-why-__dirname-doesnt-exist-in-es-modules">1. Why <code>__dirname</code> doesn't exist in ES modules</h2>
+<p>In the old CommonJS style (files that use <code>require()</code>), Node.js automatically gave you two variables:</p>
+<ul>
+<li><code>__filename</code> — the full path to the current file</li>
+<li><code>__dirname</code> — the directory that file lives in</li>
+</ul>
+<p>When you switched to ES modules (files that use <code>import</code>), Node.js removed those variables. Instead it gives you a different thing: <code>import.meta.url</code>.</p>
+<hr>
+<h2 id="2-importmetaurl">2. <code>import.meta.url</code></h2>
+<p><code>import.meta</code> is a special object that ES modules provide. It holds metadata about the current module. The most useful property is <code>.url</code>:</p>
+<pre class="hljs"><code><div><span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(<span class="hljs-keyword">import</span>.<span class="hljs-property">meta</span>.<span class="hljs-property">url</span>);
+<span class="hljs-comment">// → file:///C:/VSCODE/dev4-w3-catch-up/day04/01-import-meta-url.js</span>
+</div></code></pre>
+<p>Notice it's a <strong>URL string</strong> — it starts with <code>file://</code>. That's not a plain file path, so you can't use it directly with <code>fs.readFile</code> or <code>path.join</code>.</p>
+<hr>
+<h2 id="3-converting-the-url-to-a-path--fileurltopath">3. Converting the URL to a path — <code>fileURLToPath</code></h2>
+<pre class="hljs"><code><div><span class="hljs-keyword">import</span> { fileURLToPath } <span class="hljs-keyword">from</span> <span class="hljs-string">&quot;url&quot;</span>;   <span class="hljs-comment">// built-in Node.js module</span>
+
+<span class="hljs-keyword">const</span> __filename = <span class="hljs-title function_">fileURLToPath</span>(<span class="hljs-keyword">import</span>.<span class="hljs-property">meta</span>.<span class="hljs-property">url</span>);
+<span class="hljs-comment">// → C:\VSCODE\dev4-w3-catch-up\day04\01-import-meta-url.js</span>
+</div></code></pre>
+<p><code>fileURLToPath</code> strips the <code>file://</code> prefix and decodes any special characters. The result is the plain file path you're used to.</p>
+<hr>
+<h2 id="4-getting-the-directory--pathdirname">4. Getting the directory — <code>path.dirname</code></h2>
+<pre class="hljs"><code><div><span class="hljs-keyword">import</span> { dirname } <span class="hljs-keyword">from</span> <span class="hljs-string">&quot;path&quot;</span>;   <span class="hljs-comment">// built-in Node.js module</span>
+
+<span class="hljs-keyword">const</span> __dirname = <span class="hljs-title function_">dirname</span>(__filename);
+<span class="hljs-comment">// → C:\VSCODE\dev4-w3-catch-up\day04</span>
+</div></code></pre>
+<p><code>dirname</code> returns everything except the filename at the end. Now <code>__dirname</code> works the same way it did in old-style CommonJS.</p>
+<p><strong>These two lines appear together at the top of files in week1-3:</strong></p>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> __filename = <span class="hljs-title function_">fileURLToPath</span>(<span class="hljs-keyword">import</span>.<span class="hljs-property">meta</span>.<span class="hljs-property">url</span>);
+<span class="hljs-keyword">const</span> __dirname = <span class="hljs-title function_">dirname</span>(__filename);
+</div></code></pre>
+<p>See: <code>day04/01-import-meta-url.js</code></p>
+<hr>
+<h2 id="5-building-paths-with-pathjoin">5. Building paths with <code>path.join</code></h2>
+<p>Once you have <code>__dirname</code>, you can build paths relative to the current file using <code>join()</code>:</p>
+<pre class="hljs"><code><div><span class="hljs-keyword">import</span> { join } <span class="hljs-keyword">from</span> <span class="hljs-string">&quot;path&quot;</span>;
+
+<span class="hljs-comment">// Find server.js in the same folder as this file:</span>
+<span class="hljs-keyword">const</span> serverPath = <span class="hljs-title function_">join</span>(__dirname, <span class="hljs-string">&quot;server.js&quot;</span>);
+
+<span class="hljs-comment">// Go up one level, then into another folder:</span>
+<span class="hljs-keyword">const</span> configPath = <span class="hljs-title function_">join</span>(__dirname, <span class="hljs-string">&quot;..&quot;</span>, <span class="hljs-string">&quot;config.json&quot;</span>);
+</div></code></pre>
+<p><code>join</code> handles slashes correctly on every OS — no need to worry about <code>\</code> vs <code>/</code>.</p>
+<p><strong>From the real <code>client.js</code>:</strong></p>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> resolvedPath = serverPath || <span class="hljs-title function_">join</span>(__dirname, <span class="hljs-string">&quot;server.js&quot;</span>);
+</div></code></pre>
+<p>This finds <code>server.js</code> next to <code>client.js</code>, no matter where you run the command from.</p>
+<p>See: <code>day04/02-path-join.js</code></p>
+<hr>
+<h2 id="6-setinterval--running-code-on-a-timer">6. <code>setInterval</code> — running code on a timer</h2>
+<pre class="hljs"><code><div><span class="hljs-keyword">const</span> id = <span class="hljs-built_in">setInterval</span>(fn, ms);   <span class="hljs-comment">// call fn every ms milliseconds</span>
+<span class="hljs-built_in">clearInterval</span>(id);                <span class="hljs-comment">// stop it</span>
+</div></code></pre>
+<ul>
+<li>Returns an id (a number) you can use to stop the interval later.</li>
+<li>Runs forever until you call <code>clearInterval</code> or the process exits.</li>
+<li>The function is async-safe: you can use <code>async</code> functions inside it.</li>
+</ul>
+<p><strong>The polling pattern from <code>translator.js</code>:</strong></p>
+<pre class="hljs"><code><div><span class="hljs-comment">// Run once right away</span>
+<span class="hljs-keyword">await</span> <span class="hljs-title function_">tick</span>();
+
+<span class="hljs-comment">// Then run every pollInterval ms (e.g. every 5000ms)</span>
+<span class="hljs-built_in">setInterval</span>(tick, config.<span class="hljs-property">pollInterval</span>);
+</div></code></pre>
+<p>The translator checks for new files every few seconds. Instead of <code>await</code>-ing the interval (you can't — <code>setInterval</code> doesn't return a promise), it just fires and forgets each tick.</p>
+<p>See: <code>day04/03-set-interval.js</code></p>
+<hr>
+<h2 id="7-signal-handlers--cleaning-up-before-exit">7. Signal handlers — cleaning up before exit</h2>
+<p>When you press Ctrl+C in the terminal, the OS sends a <strong>signal</strong> called <code>SIGINT</code> to your process. By default Node.js just exits. You can intercept that signal to run cleanup code first.</p>
+<pre class="hljs"><code><div>process.<span class="hljs-title function_">on</span>(<span class="hljs-string">&quot;SIGINT&quot;</span>, <span class="hljs-function">() =&gt;</span> {
+  <span class="hljs-comment">// Close database connections, flush logs, etc.</span>
+  process.<span class="hljs-title function_">exit</span>(<span class="hljs-number">0</span>);   <span class="hljs-comment">// 0 = clean exit</span>
+});
+
+process.<span class="hljs-title function_">on</span>(<span class="hljs-string">&quot;SIGTERM&quot;</span>, <span class="hljs-function">() =&gt;</span> {
+  <span class="hljs-comment">// Same, but triggered by kill commands or Docker/Kubernetes</span>
+  process.<span class="hljs-title function_">exit</span>(<span class="hljs-number">0</span>);
+});
+</div></code></pre>
+<table>
+<thead>
+<tr>
+<th>Signal</th>
+<th>When it fires</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SIGINT</code></td>
+<td>User pressed Ctrl+C</td>
+</tr>
+<tr>
+<td><code>SIGTERM</code></td>
+<td>OS or another process sent a &quot;please stop&quot; message</td>
+</tr>
+</tbody>
+</table>
+<p>If you forget <code>process.exit(0)</code> inside the handler, the process will hang after Ctrl+C.</p>
+<p>See: <code>day04/04-signal-handlers.js</code></p>
+<hr>
+<h2 id="8-reading-the-real-code">8. Reading the real code</h2>
+<h3 id="01_03_mcp_coresrcclientjs--the-path-pattern"><code>01_03_mcp_core/src/client.js</code> — the path pattern</h3>
+<pre class="hljs"><code><div><span class="hljs-keyword">import</span> { fileURLToPath } <span class="hljs-keyword">from</span> <span class="hljs-string">&quot;url&quot;</span>;
+<span class="hljs-keyword">import</span> { dirname, join } <span class="hljs-keyword">from</span> <span class="hljs-string">&quot;path&quot;</span>;
+
+<span class="hljs-keyword">const</span> __dirname = <span class="hljs-title function_">dirname</span>(<span class="hljs-title function_">fileURLToPath</span>(<span class="hljs-keyword">import</span>.<span class="hljs-property">meta</span>.<span class="hljs-property">url</span>));
+<span class="hljs-comment">//                 ↑ get dir    ↑ convert URL to path   ↑ URL of this file</span>
+
+<span class="hljs-keyword">const</span> resolvedPath = serverPath || <span class="hljs-title function_">join</span>(__dirname, <span class="hljs-string">&quot;server.js&quot;</span>);
+<span class="hljs-comment">// If no serverPath was passed, look for server.js next to this file.</span>
+</div></code></pre>
+<p>Notice it combines <code>dirname</code> and <code>fileURLToPath</code> on one line — same two steps, just compressed.</p>
+<h3 id="01_03_mcp_translatorsrctranslatorjs--the-polling-loop"><code>01_03_mcp_translator/src/translator.js</code> — the polling loop</h3>
+<pre class="hljs"><code><div><span class="hljs-comment">// Initial run</span>
+<span class="hljs-keyword">await</span> <span class="hljs-title function_">tick</span>();
+
+<span class="hljs-comment">// Start polling</span>
+<span class="hljs-built_in">setInterval</span>(tick, config.<span class="hljs-property">pollInterval</span>);
+</div></code></pre>
+<p><code>tick</code> is an async function that:</p>
+<ol>
+<li>Lists files in the source folder</li>
+<li>Lists files in the target folder</li>
+<li>Translates anything that's in source but not in target</li>
+</ol>
+<hr>
+<h2 id="exercises">Exercises</h2>
+<p><strong>Exercise 1</strong>
+Create a file <code>day04/ex1.js</code>. Print:</p>
+<ul>
+<li><code>import.meta.url</code></li>
+<li>The converted <code>__filename</code></li>
+<li>The converted <code>__dirname</code></li>
+</ul>
+<p><strong>Exercise 2</strong>
+Create <code>day04/ex2.js</code>. Use <code>join</code> to build a path to a (pretend) config file called <code>settings.json</code> that lives two directories above this file. Print the result.</p>
+<p><strong>Exercise 3</strong>
+Create <code>day04/ex3.js</code>. Use <code>setInterval</code> to print &quot;tick&quot; every 500ms. After 4 ticks, clear the interval and print &quot;done&quot;.</p>
+<p><strong>Exercise 4</strong>
+Create <code>day04/ex4.js</code>. Add a <code>SIGINT</code> handler that prints &quot;Shutting down...&quot; and exits cleanly. Keep the process alive with a <code>setInterval</code>. Test it by pressing Ctrl+C.</p>
+<hr>
+<h2 id="solutions">Solutions</h2>
+<p><strong>Exercise 1</strong></p>
+<pre class="hljs"><code><div><span class="hljs-keyword">import</span> { fileURLToPath } <span class="hljs-keyword">from</span> <span class="hljs-string">&quot;url&quot;</span>;
+<span class="hljs-keyword">import</span> { dirname } <span class="hljs-keyword">from</span> <span class="hljs-string">&quot;path&quot;</span>;
+
+<span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(<span class="hljs-keyword">import</span>.<span class="hljs-property">meta</span>.<span class="hljs-property">url</span>);
+<span class="hljs-keyword">const</span> __filename = <span class="hljs-title function_">fileURLToPath</span>(<span class="hljs-keyword">import</span>.<span class="hljs-property">meta</span>.<span class="hljs-property">url</span>);
+<span class="hljs-keyword">const</span> __dirname = <span class="hljs-title function_">dirname</span>(__filename);
+<span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(__filename);
+<span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(__dirname);
+</div></code></pre>
+<p><strong>Exercise 2</strong></p>
+<pre class="hljs"><code><div><span class="hljs-keyword">import</span> { fileURLToPath } <span class="hljs-keyword">from</span> <span class="hljs-string">&quot;url&quot;</span>;
+<span class="hljs-keyword">import</span> { dirname, join } <span class="hljs-keyword">from</span> <span class="hljs-string">&quot;path&quot;</span>;
+
+<span class="hljs-keyword">const</span> __dirname = <span class="hljs-title function_">dirname</span>(<span class="hljs-title function_">fileURLToPath</span>(<span class="hljs-keyword">import</span>.<span class="hljs-property">meta</span>.<span class="hljs-property">url</span>));
+<span class="hljs-keyword">const</span> configPath = <span class="hljs-title function_">join</span>(__dirname, <span class="hljs-string">&quot;..&quot;</span>, <span class="hljs-string">&quot;..&quot;</span>, <span class="hljs-string">&quot;settings.json&quot;</span>);
+<span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(configPath);
+</div></code></pre>
+<p><strong>Exercise 3</strong></p>
+<pre class="hljs"><code><div><span class="hljs-keyword">let</span> count = <span class="hljs-number">0</span>;
+<span class="hljs-keyword">const</span> id = <span class="hljs-built_in">setInterval</span>(<span class="hljs-function">() =&gt;</span> {
+  count++;
+  <span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(<span class="hljs-string">&quot;tick&quot;</span>);
+  <span class="hljs-keyword">if</span> (count &gt;= <span class="hljs-number">4</span>) {
+    <span class="hljs-built_in">clearInterval</span>(id);
+    <span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(<span class="hljs-string">&quot;done&quot;</span>);
+  }
+}, <span class="hljs-number">500</span>);
+</div></code></pre>
+<p><strong>Exercise 4</strong></p>
+<pre class="hljs"><code><div>process.<span class="hljs-title function_">on</span>(<span class="hljs-string">&quot;SIGINT&quot;</span>, <span class="hljs-function">() =&gt;</span> {
+  <span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(<span class="hljs-string">&quot;Shutting down...&quot;</span>);
+  process.<span class="hljs-title function_">exit</span>(<span class="hljs-number">0</span>);
+});
+
+<span class="hljs-built_in">setInterval</span>(<span class="hljs-function">() =&gt;</span> {}, <span class="hljs-number">60_000</span>);
+<span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(<span class="hljs-string">&quot;Running — press Ctrl+C&quot;</span>);
+</div></code></pre>
+<hr>
+<h2 id="recap">Recap</h2>
+<table>
+<thead>
+<tr>
+<th>Pattern</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>import.meta.url</code></td>
+<td>URL of the current file (ES modules only)</td>
+</tr>
+<tr>
+<td><code>fileURLToPath(url)</code></td>
+<td>Converts that URL to a plain file path</td>
+</tr>
+<tr>
+<td><code>dirname(path)</code></td>
+<td>Returns the directory part of a path</td>
+</tr>
+<tr>
+<td><code>join(a, b, ...)</code></td>
+<td>Safely glues path segments together</td>
+</tr>
+<tr>
+<td><code>setInterval(fn, ms)</code></td>
+<td>Calls fn repeatedly every ms milliseconds</td>
+</tr>
+<tr>
+<td><code>clearInterval(id)</code></td>
+<td>Stops a running interval</td>
+</tr>
+<tr>
+<td><code>process.on(&quot;SIGINT&quot;, fn)</code></td>
+<td>Runs fn when user presses Ctrl+C</td>
+</tr>
+<tr>
+<td><code>process.on(&quot;SIGTERM&quot;, fn)</code></td>
+<td>Runs fn when OS sends a kill signal</td>
+</tr>
+</tbody>
+</table>
+<p>These four patterns — path reconstruction, path joining, polling, and graceful shutdown — appear in almost every long-running Node.js program. You now have a complete mental model of what those top-of-file lines are doing.</p>
+<hr>
+<h2 id="qa">Q&amp;A</h2>
+<p><em>(Questions from this lesson will be collected here.)</em></p>
+
+</body>
+</html>
