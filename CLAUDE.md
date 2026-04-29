@@ -1,4 +1,4 @@
-# CLAUDE.md — dev4-w3-catch-up
+# CLAUDE.md — dev4-w13-catch-up
 
 ## Reference codebase
 
@@ -220,7 +220,7 @@ Why: the entire week1-3 course is about MCP. The `mcp/files-mcp` folder is in Ty
 Mirror the layout used in `C:\VSCODE\node-crash-course`:
 
 ```
-dev4-w3-catch-up/
+dev4-w13-catch-up/
   day01/
     01-optional-chaining.js
     02-nullish-coalescing.js
@@ -252,6 +252,28 @@ Each `dayNN-lesson.md` should contain:
 7. Solutions
 8. Recap
 9. Q&A section (collects questions that came up during the lesson)
+
+---
+
+## Distill command
+
+When the user says **"distill"** (or "distill day04" etc.), produce a `dayNN-qa.md` file from the current conversation.
+
+**Trigger phrases:** "distill", "distill lessons", "lessons learned", "save what we discussed"
+
+**How to write it:**
+
+- Focus on **discovery moments** — the point where something clicked, a misconception was corrected, or a connection was made
+- Each entry should be anchored to the original confusion or question, not just the answer
+- Include the context of why the question arose where it's useful
+- Do not be concise — this is a learning journal, not a cheat sheet
+- Cover both technical content and conceptual reframes (e.g. "JS as orchestrator not engine room")
+- Use code blocks where they help illustrate the point
+- Group related entries under a numbered heading with a descriptive title
+
+**Format:** see `day04-qa.md` as the reference example.
+
+**File location:** `dayNN-qa.md` in the project root, matching the day being discussed.
 
 ---
 

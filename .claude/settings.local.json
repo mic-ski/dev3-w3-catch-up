@@ -7,7 +7,19 @@
       "Bash(node day02/04-object-entries.js)",
       "Bash(node day03/01-promise-all-basics.js)",
       "Bash(node day03/02-promise-all-rejection.js)",
-      "Bash(node day03/03-map-plus-promise-all.js)"
+      "Bash(node day03/03-map-plus-promise-all.js)",
+      "Bash(gh repo *)",
+      "Bash(where gh *)",
+      "Bash(where git *)",
+      "Bash(powershell.exe *)",
+      "PowerShell(Get-Command *)",
+      "Bash(xargs grep *)",
+      "Bash(node 01-loop-concept.js)",
+      "Bash(node 02-run-tools-parallel.js)",
+      "Bash(node 03-message-history.js)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git push *)"
     ]
   }
 }
