@@ -36,6 +36,12 @@ const responseToolCall = {
   usage: { input_tokens: 20, output_tokens: 15 }
 };
 
+// Shape 4
+const responseBoth = {
+  output_text: "Short answer",
+  output: [ { type: "message", content: [ { type: "output_text", text: "Long answer" } ] } ]
+};
+
 // --- The extractText function from ai.js ---
 const extractText = (data) => {
   // Try shorthand first
@@ -51,6 +57,7 @@ const extractText = (data) => {
 console.log("simple:", extractText(responseSimple));   // "Hello! How can I help?"
 console.log("nested:", extractText(responseNested));   // "Hello! How can I help?"
 console.log("tool call:", extractText(responseToolCall)); // "" (no text — it's a tool call)
+console.log("tool call:", extractText(responseBoth));
 
 // --- Accessing usage stats ---
 console.log("\nusage tokens:", responseSimple.usage.input_tokens, "+", responseSimple.usage.output_tokens);
@@ -61,3 +68,9 @@ console.log("\ntool name:", toolCall.name);
 // toolCall.arguments is a string — you must JSON.parse it to use it
 const args = JSON.parse(toolCall.arguments);
 console.log("tool args:", args); // { path: "notes.txt" }
+
+const extractToolCalls = (data) =>
+  (data.output ?? []).filter(item => item.type === "function_call");
+
+console.log("extractToolCalls(responseToolCall):");
+console.log(extractToolCalls(responseToolCall));
