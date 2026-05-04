@@ -147,12 +147,17 @@
 <p>Two awaits — one for the HTTP response arriving, one for the body being read.</p>
 <hr>
 <h2 id="3-sending-a-post-request-the-ai-call-shape">3. Sending a POST request (the AI call shape)</h2>
-<p>See <code>day06/02-fetch-post.js</code></p>
+<p>See <code>day06/02-fetch-post.js</code> — this makes a <strong>real API call</strong> to OpenRouter.</p>
+<p>Run it from the project root:</p>
+<pre class="hljs"><code><div>node day06/02-fetch-post.js
+</div></code></pre>
+<p><code>OPENAI_API_KEY</code> is already set in your system environment variables, so Node picks it up automatically via <code>process.env</code>. No <code>.env</code> file needed for this example.</p>
+<p>Key shape — identical to the real <code>ai.js</code>:</p>
 <pre class="hljs"><code><div><span class="hljs-keyword">const</span> response = <span class="hljs-keyword">await</span> <span class="hljs-title function_">fetch</span>(<span class="hljs-variable constant_">ENDPOINT</span>, {
   <span class="hljs-attr">method</span>: <span class="hljs-string">&quot;POST&quot;</span>,
   <span class="hljs-attr">headers</span>: {
     <span class="hljs-string">&quot;Content-Type&quot;</span>: <span class="hljs-string">&quot;application/json&quot;</span>,
-    <span class="hljs-title class_">Authorization</span>: <span class="hljs-string">`Bearer <span class="hljs-subst">${API_KEY}</span>`</span>
+    <span class="hljs-title class_">Authorization</span>: <span class="hljs-string">`Bearer <span class="hljs-subst">${API_KEY}</span>`</span>   <span class="hljs-comment">// API key from .env</span>
   },
   <span class="hljs-attr">body</span>: <span class="hljs-title class_">JSON</span>.<span class="hljs-title function_">stringify</span>({ model, input, max_output_tokens })
 });
@@ -259,7 +264,7 @@ response.<span class="hljs-property">status</span> <span class="hljs-comment">//
 <hr>
 <h2 id="9-exercises">9. Exercises</h2>
 <p><strong>Exercise 1</strong> — Run <code>day06/01-fetch-basics.js</code>. What does <code>response.ok</code> print? What is <code>data.url</code>?</p>
-<p><strong>Exercise 2</strong> — Run <code>day06/02-fetch-post.js</code>. Look at what httpbin.org echoes back. Find <code>data.json.input</code> in the output. What type is it?</p>
+<p><strong>Exercise 2</strong> — Run <code>day06/02-fetch-post.js</code> (make sure your <code>.env</code> is in the project root). What does the model reply? What are the <code>input_tokens</code> and <code>output_tokens</code> counts? Change the <code>content</code> message and run it again.</p>
 <p><strong>Exercise 3</strong> — In <code>day06/03-response-shape.js</code>, add a fourth mock response object:</p>
 <pre class="hljs"><code><div><span class="hljs-keyword">const</span> responseBoth = {
   <span class="hljs-attr">output_text</span>: <span class="hljs-string">&quot;Short answer&quot;</span>,
@@ -271,7 +276,7 @@ response.<span class="hljs-property">status</span> <span class="hljs-comment">//
 <hr>
 <h2 id="10-solutions">10. Solutions</h2>
 <p><strong>Exercise 1:</strong> <code>response.ok</code> prints <code>true</code>. <code>data.url</code> is <code>&quot;https://httpbin.org/get&quot;</code> — the URL you requested.</p>
-<p><strong>Exercise 2:</strong> <code>data.json.input</code> is an <strong>array</strong> (of message objects). You sent an array; httpbin echoed it back.</p>
+<p><strong>Exercise 2:</strong> The model replies with something like <code>&quot;Hello! How can I help you today?&quot;</code>. Token counts are small (around 10–15 input, 10–20 output) for a short message. Changing the prompt changes the reply — you're making a live AI call.</p>
 <p><strong>Exercise 3:</strong> <code>extractText(responseBoth)</code> returns <code>&quot;Short answer&quot;</code>. The function checks <code>output_text</code> first — if it exists, it returns immediately without looking at <code>output</code>.</p>
 <p><strong>Exercise 4:</strong></p>
 <pre class="hljs"><code><div><span class="hljs-keyword">const</span> <span class="hljs-title function_">extractToolCalls</span> = (<span class="hljs-params">data</span>) =&gt;

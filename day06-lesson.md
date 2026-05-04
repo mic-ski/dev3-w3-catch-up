@@ -39,14 +39,22 @@ Two awaits — one for the HTTP response arriving, one for the body being read.
 
 ## 3. Sending a POST request (the AI call shape)
 
-See `day06/02-fetch-post.js`
+See `day06/02-fetch-post.js` — this makes a **real API call** to OpenRouter.
 
+Run it from the project root:
+```
+node day06/02-fetch-post.js
+```
+
+`OPENAI_API_KEY` is already set in your system environment variables, so Node picks it up automatically via `process.env`. No `.env` file needed for this example.
+
+Key shape — identical to the real `ai.js`:
 ```js
 const response = await fetch(ENDPOINT, {
   method: "POST",
   headers: {
     "Content-Type": "application/json",
-    Authorization: `Bearer ${API_KEY}`
+    Authorization: `Bearer ${API_KEY}`   // API key from .env
   },
   body: JSON.stringify({ model, input, max_output_tokens })
 });
@@ -148,14 +156,22 @@ const extractText = (data) => {
 
 ## 7. Reading the real `ai.js` line by line
 
-See `day06/04-ai-walkthrough.js` — it's the real `01_03_mcp_core/src/ai.js` with every line annotated.
+See `day06/04-ai-walkthrough.js` — it's the real `01_03_mcp_core/src/ai.js` with every line annotated, and it makes a real API call.
+
+Run it from the project root:
+```
+node day06/04-ai-walkthrough.js
+```
 
 The real file is at: `C:\VSCODE\4th-devs_weeks\week1-3\01_03_mcp_core\src\ai.js`
 
 Key things to notice:
-- `...EXTRA_API_HEADERS` — spreads in any provider-specific headers (e.g. OpenRouter needs an extra one)
-- `{ model, input, max_output_tokens }` in `JSON.stringify(...)` — shorthand: same as writing `{ model: model, input: input, ... }`
-- The function returns a plain **string** — the caller gets text, not a raw API response object
+
+**`...EXTRA_API_HEADERS`** — spreads in any provider-specific headers. For OpenAI this object is empty so nothing is added. For OpenRouter it adds headers like `HTTP-Referer`. The spread means the `completion` function doesn't need to know which provider it's talking to.
+
+**`{ model, input, max_output_tokens }` in `JSON.stringify(...)`** — shorthand property names. Same as writing `{ model: model, input: input, max_output_tokens: max_output_tokens }`.
+
+**The function returns a plain string** — the caller gets back `"Four."`, not the raw API response object. All the parsing is hidden inside. This is what makes `agent.js` clean — it just calls `completion(...)` and gets text back.
 
 The `upload_mcp` version (`ai.js` at `01_03_upload_mcp/src/ai.js`) is more advanced — it returns the full `data` object (not just text) and also exports `extractToolCalls` and `extractText` separately, because the agent loop needs to inspect tool calls directly.
 
@@ -192,7 +208,7 @@ response.status // number: the actual code (200, 401, 429, 500, ...)
 
 **Exercise 1** — Run `day06/01-fetch-basics.js`. What does `response.ok` print? What is `data.url`?
 
-**Exercise 2** — Run `day06/02-fetch-post.js`. Look at what httpbin.org echoes back. Find `data.json.input` in the output. What type is it?
+**Exercise 2** — Run `day06/02-fetch-post.js` (make sure your `.env` is in the project root). What does the model reply? What are the `input_tokens` and `output_tokens` counts? Change the `content` message and run it again.
 
 **Exercise 3** — In `day06/03-response-shape.js`, add a fourth mock response object:
 ```js
@@ -211,7 +227,7 @@ What does `extractText(responseBoth)` return? Why? (Hint: look at the `if` order
 
 **Exercise 1:** `response.ok` prints `true`. `data.url` is `"https://httpbin.org/get"` — the URL you requested.
 
-**Exercise 2:** `data.json.input` is an **array** (of message objects). You sent an array; httpbin echoed it back.
+**Exercise 2:** The model replies with something like `"Hello! How can I help you today?"`. Token counts are small (around 10–15 input, 10–20 output) for a short message. Changing the prompt changes the reply — you're making a live AI call.
 
 **Exercise 3:** `extractText(responseBoth)` returns `"Short answer"`. The function checks `output_text` first — if it exists, it returns immediately without looking at `output`.
 

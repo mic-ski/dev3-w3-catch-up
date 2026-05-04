@@ -1,39 +1,52 @@
 // 02-fetch-post.js
 // Runs in: Node.js 18+
-// What this shows: how to send a POST request with a JSON body and auth header
-// This is the exact same shape as the real ai.js calls
+// Run with: node day06/02-fetch-post.js  (from project root — key is in system env)
+// What this shows: a real AI API call — same shape as ai.js in week1-3
 
-// Pretend values — this won't make a real AI call
-const API_KEY = "sk-fake-key-for-demonstration";
-const ENDPOINT = "https://httpbin.org/post"; // echoes back what you send
+// OPENAI_API_KEY is already set in your system environment variables.
+// No .env loading needed — process.env picks it up automatically.
+const API_KEY = process.env.OPENAI_API_KEY;
+const ENDPOINT = "https://api.openai.com/v1/responses";
 
+if (!API_KEY) {
+  throw new Error("OPENAI_API_KEY not set — check your system environment variables");
+}
+
+// This is the request body shape the real ai.js sends
 const requestBody = {
-  model: "gpt-4o",
-  input: [
-    { role: "user", content: "Say hello" }
+  model: "gpt-4o-mini",                 // cheap and fast for testing
+  input: [                              // array of messages — same as ai.js
+    { role: "user", content: "Say hello in one sentence." }
   ],
-  max_output_tokens: 100
+  max_output_tokens: 50
 };
 
 const response = await fetch(ENDPOINT, {
-  method: "POST",                          // HTTP method
+  method: "POST",
   headers: {
-    "Content-Type": "application/json",    // tells the server: body is JSON
-    Authorization: `Bearer ${API_KEY}`     // auth token — same pattern as ai.js
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${API_KEY}` // same pattern as ai.js
   },
-  body: JSON.stringify(requestBody)        // object → JSON string
+  body: JSON.stringify(requestBody)     // object → JSON string
 });
 
-// Read and parse the response body
 const data = await response.json();
 
-// httpbin.org echoes what we sent — so data.json is our original requestBody
-console.log("sent model:", data.json.model);
-console.log("sent input:", data.json.input);
-
-// Error handling pattern from ai.js:
+// Error check — same pattern as the real ai.js
 if (!response.ok || data.error) {
   throw new Error(data?.error?.message || `API request failed (${response.status})`);
 }
 
-console.log("request succeeded");
+// The response can put text in two places — this is the same extractText logic from ai.js
+// Format A: data.output_text  (shorthand — most common)
+// Format B: data.output[n].content[n].text  (nested — used when tools are involved)
+const text =
+  data.output_text ??
+  data.output?.find(o => o.type === "message")
+    ?.content?.find(c => c.type === "output_text")
+    ?.text ??
+  "(no text)";
+
+console.log("reply:", text);
+console.log("input tokens:", data.usage?.input_tokens);
+console.log("output tokens:", data.usage?.output_tokens);

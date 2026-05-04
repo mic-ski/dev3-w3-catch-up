@@ -19,3 +19,4 @@ const data = await response.json();
 
 // data is now a plain JS object
 console.log("url from body:", data.url);
+console.log("data:", data);
