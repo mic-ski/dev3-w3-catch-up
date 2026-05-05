@@ -52,6 +52,9 @@ async function run(query) {
     // Find all tool calls in the response
     const toolCalls = response.output.filter(item => item.type === "function_call");
 
+    console.log("toolCalls: ", toolCalls);
+    console.log("messages1: ", messages);
+
     if (toolCalls.length === 0) {
       // No tool calls = final answer
       console.log("Final answer:", response.output_text);
@@ -60,6 +63,7 @@ async function run(query) {
 
     // Add the AI's output (the tool calls) to the message history
     messages.push(...response.output);
+    console.log("messages2: ", messages);
 
     // Run each tool and collect results
     for (const tc of toolCalls) {
@@ -76,6 +80,8 @@ async function run(query) {
         output               // always a string
       });
 
+
+      console.log("messages3: ", messages);
       console.log(`Tool result: ${output}`);
     }
   }
