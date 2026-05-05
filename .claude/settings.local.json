@@ -20,7 +20,8 @@
       "Bash(git add *)",
       "Bash(git commit *)",
       "Bash(git push *)",
-      "Bash(node -e \"console.log\\('OPENAI_API_KEY:', process.env.OPENAI_API_KEY ? 'SET' : 'not set'\\); console.log\\('OPENROUTER_API_KEY:', process.env.OPENROUTER_API_KEY ? 'SET' : 'not set'\\); console.log\\('HUB_API_KEY:', process.env.HUB_API_KEY ? 'SET \\(len='+process.env.HUB_API_KEY.length+'\\)' : 'not set'\\);\")"
+      "Bash(node -e \"console.log\\('OPENAI_API_KEY:', process.env.OPENAI_API_KEY ? 'SET' : 'not set'\\); console.log\\('OPENROUTER_API_KEY:', process.env.OPENROUTER_API_KEY ? 'SET' : 'not set'\\); console.log\\('HUB_API_KEY:', process.env.HUB_API_KEY ? 'SET \\(len='+process.env.HUB_API_KEY.length+'\\)' : 'not set'\\);\")",
+      "Bash(Remove-Item *)"
     ]
   }
 }

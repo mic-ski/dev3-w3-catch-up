@@ -1,0 +1,5 @@
+{
+  "markdown-pdf.styles": ["dark-theme.css"],
+  "markdown-pdf.includeDefaultStyles": false,
+  "markdown-pdf.highlightStyle": "monokai.css"
+}
